@@ -1,0 +1,84 @@
+# EmuPaint — Devam Notu
+
+Son güncelleme: 13 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş olarak** okumalı.
+
+## 0. Kısaca durum
+
+- **EmuPaint 1.0, 11 Aralık 2026'da App Store incelemesine gönderildi.** Apple'ın cevabı bekleniyor.
+- Gönderilen build: Codemagic'te `main`'den alınan en yeni build. Bez düzeltmesi, Fotoğraflar izni düzeltmesi ve palet bildirimi düzeltmesi bu build'de var (commit `0dcf344`).
+- Yayın şekli **Manual release**: onay gelince kullanıcı "Release This Version"a basacak.
+- **Google Play'e şimdilik başvurulmayacak** (kullanıcı kararı).
+
+## 1. Sıradaki adım
+
+| Apple'dan gelen | Yapılacak |
+|---|---|
+| **Onay** ("Pending Developer Release") | App Store Connect → 1.0 → **Release This Version**. Sonra App Store'da arayıp fiyatın 29,99 TL göründüğünü kontrol et. |
+| **Ret / "Information Needed"** | Kullanıcıdan mesajın **tamamını** iste, madde madde oku. Gerekirse kodu düzelt, Codemagic'ten yeni build al, İngilizce cevabı yaz. Cevap **Resolution Center → Reply** ile yeni build'le birlikte gönderilir. Bunu kullanıcıya en başta söyle. |
+
+## 2. Kullanıcı hakkında (önemli)
+
+- Türkçe, samimi konuşur ("kral"). Kısa, adım adım, kopyala-yapıştır hazır talimat ister.
+- Mac'i yok: iOS derlemesi **Codemagic** ile. Windows + Flutter 3.47.8 kurulu (proje 3.50.2 ister, yerelde `pubspec`'teki SDK sınırını geçici bir kopyada gevşeterek test edilebilir; repoya o değişiklik girmez).
+- Windows'ta `git config core.longpaths true` gerekli, yoksa bazı iOS dosyaları açılmıyor.
+- Aynı repoda bazen başka oturumlar da çalışıyor: push etmeden önce **her zaman `git pull --rebase`**.
+
+## 3. Kurallar (bütün EMU uygulamaları için)
+
+1. **Bundle ID / paket adı `.app` ile biter.** EmuPaint: `com.emupaint.app`.
+2. **Apple ret dersleri** (EmuEzan, EmuFit, EmuAstro, EmuMini, EmuMakroFiş'te yaşandı). Her gönderimden önce kontrol et:
+   - **2.1(b):** Uygulama içi satın alma yoksa uygulamada, yasal metinlerde, sitede ve mağaza metninde *premium / abone / ücret / satın / reklam / deneme / pro / plus* gibi ifade **olmaz**. Kök ile ara (Türkçe ekler değişir): `abone|subscri|premium|ücret|satın|purchas|deneme|trial|reklam`. Onay pencerelerine de bak.
+   - **2.5.4:** `UIBackgroundModes` içindeki her mod gerçekten çalışmalı. Kullanılmayanı sil. (EmuPaint'te hiç yok.)
+   - **2.1 Information Needed:** İlk gönderimde inceleme notuna 6 madde yazılır (ekran kaydı, amaç ve kitle, nasıl incelenir, dış servisler, bölge farkı, lisans/UGC). **Gerçek cihazda ekran kaydı** eklenir ve göndermeden önce kare kare izlenir.
+   - **4.3 Spam:** Kalabalık kategoride ad ve açıklama benzersiz özellikle başlar. Göndermeden önce kullanıcıyı uyar.
+   - **iPad:** İnceleme genelde iPad Air'de yapılır; iPad düzenini kontrol et.
+   - **Ekran görüntüsü:** iPhone **1179×2556**, iPad **2064×2752** (yatay 2752×2064), **RGB, alfa yok**. 1290×2796 ve 1320×2868 kabul edilmedi.
+   - Gizlilik URL'sini vermeden önce `curl` ile 200 döndüğünü kontrol et.
+   - AB ülkeleri (DSA) ve Çin kapatılır.
+   - Video yüklenmezse: H.264 MP4'e çevir ve küçült (`ffmpeg`, 720p).
+3. **Fiyat kararı:** EmuPaint **29,99 TL peşin ücretli, reklamsız, uygulama içi satın alma yok.** Kullanıcı reklamı sordu, sonra reklamsızda karar kıldı. AdMob ekleme.
+
+## 4. Uygulama bilgileri
+
+| Konu | Değer |
+|---|---|
+| Repo | `github.com/halilcuneytturhan/emupaint`, dal `main` |
+| Teknoloji | Flutter (Dart ^3.14.2, Flutter 3.50.2), iOS 15+, iPhone + iPad |
+| Bundle ID | `com.emupaint.app` (iOS + Android `applicationId`). Android `namespace` / Kotlin paketi `com.emupaint.emupaint` kaldı, mağazayı etkilemez. |
+| Sürüm | 1.0.0, build numarası Codemagic `$BUILD_NUMBER` |
+| Codemagic | `codemagic.yaml` → workflow `ios-app-store`, ASC entegrasyonu **"EmuFit ASC"** (bütün EMU uygulamalarında ortak), TestFlight'a otomatik yükler |
+| GitHub Actions | `.github/workflows/build.yml`: test, imzasız iOS, Android |
+| Ağ / reklam / analitik / IAP | Yok. Resimler yalnız cihazda. |
+| İzinler | Yalnız `NSPhotoLibraryAddUsageDescription` kullanılıyor (Fotoğraflar'a ekleme). `gal` ile `toAlbum` **kullanılmaz** (tam erişim istemesin). |
+| Gizlilik | `ios/Runner/PrivacyInfo.xcprivacy` (veri toplama yok), `ITSAppUsesNonExemptEncryption = false` |
+
+## 5. Web sitesi (gizlilik / destek)
+
+- Repo: `github.com/halilcuneytturhan/halilcuneytturhan.github.io` (GitHub Pages).
+- Gizlilik (Sürüm 1.1, "Uygulamanın satın alınması" bölümü var): https://halilcuneytturhan.github.io/emupaint/privacy.html
+- Destek: https://halilcuneytturhan.github.io/emupaint/
+- Veri sorumlusu ve iletişim (diğer EMU uygulamalarıyla aynı): Emrullah Memduhoğlu, m.oglu34@icloud.com.
+
+## 6. App Store Connect'te girilenler
+
+- Ad: **EmuPaint: Yağlı Boya Atölyesi**, alt başlık: *Renkler gerçek boya gibi karışır*
+- Kategori: Graphics & Design (ikincil Entertainment), yaş 4+ (bütün cevaplar None/No)
+- Fiyat: 29,99 TL (temel ülke Türkiye), Family Sharing açık, AB + Çin kapalı
+- App Privacy: **Data Not Collected**
+- Copyright: 2026 Emrullah Memduhoğlu
+- İnceleme notu (6 madde, İngilizce) ve açıklama metinleri: `docs/APP_STORE_BASVURU.md`. Gönderilen nota ek olarak tanıtım ekranı, tuval biçimi ve odak modu anlatıldı.
+- Ekran kaydı: `Desktop\emupaintvideo_kucuk.mp4` (H.264 720p, 3 MB).
+- Ekran görüntüleri: `flutter test tool/store_screenshots_test.dart` ile üretilir (1320×2868 RGBA çıkar), sonra iPhone'lar 1179×2556'ya küçültülüp RGB'ye çevrilerek yüklenir.
+
+## 7. Bu dönemde yapılan düzeltmeler
+
+- `3ea9394` Bundle ID `com.emupaint.app`
+- `505044d` Codemagic iOS App Store derlemesi
+- `88ceb67` **Bez:** silinen kuru fırça ıslak boyadan yeniden dolup boyamaya devam ediyordu. Artık yalnız boyalı ya da ıslak fırça tuvalden boya toplar (`lib/engine/paint_surface.dart`, test: `test/wipe_test.dart`).
+- `d312f29` **Fotoğraflar'a kaydet:** yalnız ekleme izni, izin reddinde ve hatalarda Türkçe mesaj.
+- `0dcf344` "Palet temizlendi" bildirimi 4 sn sonra kapanıyor (araç çubuğunu kapatıyordu, inceleme videosunda yakalandı).
+
+## 8. Bilinen küçük konular (engel değil)
+
+- iPad galerisinde birkaç resim varken alt kısım boş görünüyor. Ret gelirse ya da 1.1'de ızgara büyütülebilir. Daha önce denenmiş bir tasarım yerel bir dalda kaldı, repoda yok.
+- 1.1 için fikir: kullanıcı yorumlarına göre yeni özellikler, Google Play sürümü.

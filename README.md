@@ -45,3 +45,6 @@ Sistem yazı tipi: iPhone/iPad'de San Francisco, Android'de Roboto.
 - Yeni resimde tuval biçimi: Dikey (1200×1600), Yatay (1600×1200), Kare (1400×1400).
 - Odak modu: tuvalin köşesindeki düğme ya da paneli aşağı kaydırma; palet ince şeride iner.
 - Telefon ve tablet her yönde çalışır; geniş ekranda tuval ve palet yan yana durur.
+
+## Devam notu
+Yeni bir oturuma başlarken önce `docs/DEVAM_NOTU.md` dosyasını okuyun (durum, kurallar, App Store bilgileri).
