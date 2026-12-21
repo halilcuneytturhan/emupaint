@@ -59,6 +59,7 @@ class Stroke {
     _lx = x;
     _ly = y;
     brush.newBristles();
+    surface.beginStroke(x, y);
     if (brush.tool == Tool.finger) {
       surface.sample(x, y, carry);
     }
@@ -88,27 +89,52 @@ class Stroke {
     final step = math.max(1.0, r * 0.18);
     var t = step - _rem;
     while (t <= dist) {
-      surface.dab(
-        _lx + mx * t / dist,
-        _ly + my * t / dist,
-        _dx,
-        _dy,
-        brush,
-        r,
-        _col,
-      );
+      _dab(_lx + mx * t / dist, _ly + my * t / dist);
       t += step;
     }
     _rem = dist - (t - step);
     _first = false;
     _lx = x;
     _ly = y;
-    surface.commit();
+    surface.commitStroke();
+  }
+
+  /// Bir iz bırakır; simetri açıksa kopyalarıyla birlikte. Kopyalar fırçadaki
+  /// boyayı harcamaz: bir vuruş, kaç dilim olursa olsun aynı boyayı kullanır.
+  void _dab(double x, double y) {
+    final s = surface, n = s.folds;
+    if (n > 1 || s.mirror) {
+      final cx = s.w / 2, cy = s.h / 2;
+      final load = brush.load, water = brush.water;
+      final c0 = _col[0], c1 = _col[1], c2 = _col[2];
+      for (var k = 0; k < n; k++) {
+        final a = 2 * math.pi * k / n, ca = math.cos(a), sa = math.sin(a);
+        for (final f in s.mirror ? const [1.0, -1.0] : const [1.0]) {
+          if (k == 0 && f == 1) continue; // asıl iz, en sonda
+          final px = (x - cx) * f, py = y - cy, vx = _dx * f;
+          s.dab(
+            cx + px * ca - py * sa,
+            cy + px * sa + py * ca,
+            vx * ca - _dy * sa,
+            vx * sa + _dy * ca,
+            brush,
+            r,
+            _col,
+          );
+          brush.load = load;
+          brush.water = water;
+          _col[0] = c0;
+          _col[1] = c1;
+          _col[2] = c2;
+        }
+      }
+    }
+    s.dab(x, y, _dx, _dy, brush, r, _col);
   }
 
   /// Dokunup kaldırınca tek bir iz bırak.
   void tap() {
-    surface.dab(_lx, _ly, _dx, _dy, brush, r, _col);
+    _dab(_lx, _ly);
     surface.commit();
   }
 }

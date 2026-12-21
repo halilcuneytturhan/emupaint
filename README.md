@@ -3,6 +3,8 @@
 iOS ve Android için Flutter ile yazılmış, ahşap atölye temalı resim uygulaması.
 
 ## Özellikler
+- Açılış animasyonu (EMU ailesiyle aynı dil): EMU harfleri → boyalı yay → PAINT, arkada renk çemberi
+- Dört mod: Serbest Resim, Boyama Kitabı (8 çizim, "Çizgide kal"), Sayılarla Boya (numaralı bölgeler, ilerleme), Mandala (4/6/8/12 dilim, ayna)
 - Şövale üstünde keten tuval, ışıkla kabaran kalın boya dokusu
 - 8 tüp (6 temel renk + siyah + beyaz); tüpe dokununca palete boya sıkılır
 - Ahşap palette gerçekçi renk karıştırma (mavi + sarı = yeşil)
@@ -31,6 +33,9 @@ Simge koddan üretilir: `flutter test tool/make_icon_test.dart` ve ardından
 - `lib/engine/paint_surface.dart` – ıslak boya yüzeyi, karıştırma, kabartma ışığı
 - `lib/engine/brush.dart` – fırça, araçlar, vuruş
 - `lib/data/artwork_store.dart` – resimleri cihazda saklama
+- `lib/data/line_art.dart` – boyama kitabı çizimleri (hepsi kodla çizilir; yeni çizim `LineArt.all` listesine eklenir)
+- `lib/engine/region_map.dart`, `overlays.dart` – bölge haritası, çizgi/sayı/kılavuz katmanları
+- `lib/screens/intro_screen.dart` – açılış animasyonu
 - `lib/screens/gallery_screen.dart` – ana ekran (galeri)
 - `lib/screens/studio_screen.dart` – çizim ekranı
 - `lib/widgets/` – tuval görünümü, tüpler, bez, simgeler

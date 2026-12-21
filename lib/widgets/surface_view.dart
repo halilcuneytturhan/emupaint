@@ -170,7 +170,11 @@ class _SurfaceViewState extends State<SurfaceView>
             _downPos = e.localPosition;
             _hold?.cancel();
             _hold = Timer(const Duration(milliseconds: 450), () {
-              if (_stroke != null && _pts.length == 1) _pick(_downPos, size);
+              if (widget.onPick != null &&
+                  _stroke != null &&
+                  _pts.length == 1) {
+                _pick(_downPos, size);
+              }
             });
             _strokeStartTime = DateTime.now();
             widget.onStrokeStart?.call();
@@ -230,6 +234,22 @@ class _SurfaceViewState extends State<SurfaceView>
                   painter: _SurfacePainter(widget.surface, _scale, _offset),
                 ),
               ),
+              if (widget.surface.overlay case final o?)
+                IgnorePointer(
+                  child: RepaintBoundary(
+                    child: ClipRect(
+                      child: CustomPaint(
+                        size: size,
+                        painter: _OverlayPainter(
+                          widget.surface,
+                          o,
+                          _scale,
+                          _offset,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (_pickAt != null)
                 Positioned(
                   left: _pickAt!.dx - 28,
@@ -343,4 +363,35 @@ class _SurfacePainter extends CustomPainter {
   @override
   bool shouldRepaint(_SurfacePainter old) =>
       old.surface != surface || old.scale != scale || old.offset != offset;
+}
+
+/// Boyanın üstündeki çizgiler; boya değişince değil, yalnız kendisi ya da
+/// yakınlaştırma değişince yeniden çizilir.
+class _OverlayPainter extends CustomPainter {
+  _OverlayPainter(this.surface, this.overlay, this.scale, this.offset)
+    : super(repaint: overlay);
+  final PaintSurface surface;
+  final SurfaceOverlay overlay;
+  final double scale;
+  final Offset offset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(offset.dx, offset.dy);
+    canvas.scale(
+      scale * size.width / surface.w,
+      scale * size.height / surface.h,
+    );
+    overlay.paint(
+      canvas,
+      Size(surface.w.toDouble(), surface.h.toDouble()),
+      export: false,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_OverlayPainter old) =>
+      old.overlay != overlay || old.scale != scale || old.offset != offset;
 }

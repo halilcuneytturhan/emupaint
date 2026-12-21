@@ -1,6 +1,6 @@
 # EmuPaint — Devam Notu
 
-Son güncelleme: 13 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş olarak** okumalı.
+Son güncelleme: 21 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş olarak** okumalı.
 
 ## 0. Kısaca durum
 
@@ -8,6 +8,8 @@ Son güncelleme: 13 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 - Gönderilen build: Codemagic'te `main`'den alınan en yeni build. Bez düzeltmesi, Fotoğraflar izni düzeltmesi ve palet bildirimi düzeltmesi bu build'de var (commit `0dcf344`).
 - Yayın şekli **Manual release**: onay gelince kullanıcı "Release This Version"a basacak.
 - **Google Play'e şimdilik başvurulmayacak** (kullanıcı kararı).
+
+- **21 Aralık: `main`'e yeni modlar ve açılış animasyonu eklendi (1.1 içeriği).** İncelemedeki 1.0 build'inde bunlar **yok**. 1.0 reddedilir ve yalnız küçük bir düzeltme gerekirse `main`'den alınan build yeni modları da içerir; bunu istemiyorsan `5353f02`'den dal aç. `pubspec` sürümü bilerek 1.0.0 bırakıldı: 1.1 gönderilirken `1.1.0` yapılmalı, mağaza metni ve ekran görüntüleri yenilenmeli.
 
 ## 1. Sıradaki adım
 
@@ -77,6 +79,10 @@ Son güncelleme: 13 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 - `88ceb67` **Bez:** silinen kuru fırça ıslak boyadan yeniden dolup boyamaya devam ediyordu. Artık yalnız boyalı ya da ıslak fırça tuvalden boya toplar (`lib/engine/paint_surface.dart`, test: `test/wipe_test.dart`).
 - `d312f29` **Fotoğraflar'a kaydet:** yalnız ekleme izni, izin reddinde ve hatalarda Türkçe mesaj.
 - `0dcf344` "Palet temizlendi" bildirimi 4 sn sonra kapanıyor (araç çubuğunu kapatıyordu, inceleme videosunda yakalandı).
+
+- **21 Aralık, modlar:** Boyama Kitabı, Sayılarla Boya, Mandala. Mod, resmin yanındaki `.mode` dosyasında saklanır; dosyası olmayan eski resimler serbest sayılır. Testler: `test/modes_test.dart`, `test/screens_test.dart`.
+- **21 Aralık, splash:** `lib/screens/intro_screen.dart`, EmuAstro `intro.dart` ile aynı akış (1,5 sn). Native açılış ekranı artık düz `#22100A` (logo iki kez görünmesin diye).
+- **Cihazda denenmedi:** mandalada (özellikle 12 dilim + ayna) çizim akıcılığına TestFlight'ta bakılmalı.
 
 ## 8. Bilinen küçük konular (engel değil)
 

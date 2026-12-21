@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'data/artwork_store.dart';
 import 'screens/gallery_screen.dart';
+import 'screens/intro_screen.dart';
 import 'widgets/studio_widgets.dart';
 
 void main() {
@@ -54,7 +55,28 @@ class EmuPaintApp extends StatelessWidget {
           },
         ),
       ),
-      home: home ?? GalleryScreen(store: store),
+      home: home ?? _Start(store: store),
     );
   }
+}
+
+/// Açılış animasyonu, ardından galeri.
+class _Start extends StatefulWidget {
+  const _Start({required this.store});
+  final ArtworkStore store;
+
+  @override
+  State<_Start> createState() => _StartState();
+}
+
+class _StartState extends State<_Start> {
+  bool _intro = true;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 420),
+    child: _intro
+        ? IntroScreen(onFinished: () => setState(() => _intro = false))
+        : GalleryScreen(store: widget.store),
+  );
 }

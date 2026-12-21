@@ -33,6 +33,13 @@ class _ExpLut {
 
 enum SurfaceKind { linen, wood }
 
+/// Boyanın üstünde duran çizimler (boyama kitabı çizgileri, sayılar,
+/// simetri kılavuzu). Yüzeyin piksel koordinatlarında çizilir.
+abstract class SurfaceOverlay extends ChangeNotifier {
+  /// [export]: kaydedilen/paylaşılan resme çiziliyor (yardımcı işaretler yok).
+  void paint(ui.Canvas canvas, ui.Size size, {required bool export});
+}
+
 /// Islak boyanın tutulduğu yüzey: tuval ya da palet.
 class PaintSurface extends ChangeNotifier {
   PaintSurface(this.w, this.h, {required this.kind}) {
@@ -83,7 +90,33 @@ class PaintSurface extends ChangeNotifier {
     );
   }
 
-  int _dx0 = 1 << 30, _dy0 = 1 << 30, _dx1 = -1, _dy1 = -1;
+  // Yeniden çizilecek bölgeler, karo başına (x0, y0, x1, y1). Mandalada
+  // birbirinden uzak izler tuvalin tamamını yeniden çizdirmesin diye.
+  final Map<int, (int, int, int, int)> _marks = {};
+
+  /// Boyanın üstündeki çizgi katmanı (yoksa serbest resim).
+  SurfaceOverlay? overlay;
+
+  /// Boyanabilir bölge haritası: piksel başına bölge numarası.
+  Uint8List? mask;
+
+  /// Yalnız bu numaralı bölge boyanır; -1 ise sınır yok.
+  int maskValue = -1;
+
+  /// Her vuruş, başladığı bölgenin içinde kalsın (boyama kitabı).
+  bool lockToRegion = false;
+
+  /// Simetri: 1 = kapalı, n = merkezin çevresinde n dilim.
+  int folds = 1;
+  bool mirror = false;
+
+  /// Yeni vuruş (x,y)'de başlıyor: gerekiyorsa bölgeyi kilitle.
+  void beginStroke(double x, double y) {
+    final m = mask;
+    if (m == null || !lockToRegion) return;
+    maskValue = m[y.floor().clamp(0, h - 1) * w + x.floor().clamp(0, w - 1)];
+  }
+
   // Geçmiş: her vuruş, değiştirdiği karoların önceki halini (16 bit'e
   // sıkıştırılmış) saklar. Böylece büyük tuvalde de bellek az kullanılır.
   final List<Map<int, (Uint16List, Uint16List)>> _undo = [];
@@ -209,17 +242,32 @@ class PaintSurface extends ChangeNotifier {
   }
 
   void _markAll() {
-    _dx0 = 0;
-    _dy0 = 0;
-    _dx1 = w - 1;
-    _dy1 = h - 1;
+    _mark(0, 0, w - 1, h - 1);
   }
 
   void _mark(int x0, int y0, int x1, int y1) {
-    if (x0 < _dx0) _dx0 = x0;
-    if (y0 < _dy0) _dy0 = y0;
-    if (x1 > _dx1) _dx1 = x1;
-    if (y1 > _dy1) _dy1 = y1;
+    x0 = math.max(0, x0);
+    y0 = math.max(0, y0);
+    x1 = math.min(w - 1, x1);
+    y1 = math.min(h - 1, y1);
+    if (x0 > x1 || y0 > y1) return;
+    for (var ty = y0 ~/ tile; ty <= y1 ~/ tile; ty++) {
+      for (var tx = x0 ~/ tile; tx <= x1 ~/ tile; tx++) {
+        final t = ty * tilesX + tx;
+        final ax = math.max(x0, tx * tile), ay = math.max(y0, ty * tile);
+        final bx = math.min(x1, tx * tile + tile - 1);
+        final by = math.min(y1, ty * tile + tile - 1);
+        final o = _marks[t];
+        _marks[t] = o == null
+            ? (ax, ay, bx, by)
+            : (
+                math.min(ax, o.$1),
+                math.min(ay, o.$2),
+                math.max(bx, o.$3),
+                math.max(by, o.$4),
+              );
+      }
+    }
   }
 
   // ---------------------------------------------------------------- geçmiş
@@ -385,10 +433,13 @@ class PaintSurface extends ChangeNotifier {
     final knifeLevel = 0.9 + load * 1.4;
 
     double pw = 0, p0 = 0, p1 = 0, p2 = 0, depSum = 0;
+    final m = maskValue < 0 ? null : mask;
+    final mv = maskValue;
 
     for (var py = y0; py <= y1; py++) {
       final ddy = py - y;
       for (var px = x0; px <= x1; px++) {
+        if (m != null && m[py * w + px] != mv) continue;
         final ddx = px - x;
         final along = ddx * dx + ddy * dy;
         final perp = -ddx * dy + ddy * dx;
@@ -631,20 +682,26 @@ class PaintSurface extends ChangeNotifier {
     }
   }
 
+  Timer? _commitTimer;
+
+  /// Vuruş sürerken: simetride çok iz düştüğü için art arda gelen
+  /// dokunuşlar tek seferde çizilir.
+  void commitStroke() {
+    if (folds == 1 && !mirror) return commit();
+    _commitTimer ??= Timer(const Duration(milliseconds: 12), () {
+      _commitTimer = null;
+      commit();
+    });
+  }
+
   /// Değişen bölgeyi piksele çevirir ve ekrandaki görüntüyü yeniler.
   void commit() {
-    if (_dx1 >= _dx0) {
-      final x0 = math.max(0, _dx0), y0 = math.max(0, _dy0);
-      final x1 = math.min(w - 1, _dx1), y1 = math.min(h - 1, _dy1);
+    for (final e in _marks.entries) {
+      final (x0, y0, x1, y1) = e.value;
       _render(x0, y0, x1, y1);
-      for (var ty = y0 ~/ tile; ty <= y1 ~/ tile; ty++) {
-        for (var tx = x0 ~/ tile; tx <= x1 ~/ tile; tx++) {
-          _dirtyTiles.add(ty * tilesX + tx);
-        }
-      }
-      _dx0 = _dy0 = 1 << 30;
-      _dx1 = _dy1 = -1;
+      _dirtyTiles.add(e.key);
     }
+    _marks.clear();
     for (final t in _dirtyTiles.toList()) {
       if (_decodingTiles.contains(t)) continue; // bitince yeniden denenir
       _dirtyTiles.remove(t);
@@ -689,7 +746,21 @@ class PaintSurface extends ChangeNotifier {
     return data!.buffer.asUint8List();
   }
 
-  Future<ui.Image> toImage() {
+  Future<ui.Image> toImage() async {
+    final base = await _paintImage();
+    final o = overlay;
+    if (o == null) return base;
+    final rec = ui.PictureRecorder();
+    final canvas = ui.Canvas(rec)..drawImage(base, ui.Offset.zero, ui.Paint());
+    o.paint(canvas, ui.Size(w.toDouble(), h.toDouble()), export: true);
+    final pic = rec.endRecording();
+    final img = await pic.toImage(w, h);
+    pic.dispose();
+    base.dispose();
+    return img;
+  }
+
+  Future<ui.Image> _paintImage() {
     _render(0, 0, w - 1, h - 1);
     final c = Completer<ui.Image>();
     ui.decodeImageFromPixels(

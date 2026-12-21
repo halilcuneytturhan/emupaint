@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/art_mode.dart';
 import '../data/artwork_store.dart';
+import '../widgets/mode_widgets.dart';
 import '../widgets/studio_widgets.dart';
+import 'picture_picker_screen.dart';
 import 'studio_screen.dart';
 
 /// Ana ekran: kaydedilmiş resimler.
@@ -31,7 +34,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   void _refresh() {
     if (!mounted) return;
-    setState(() => _items = widget.store.list());
+    setState(() {
+      _items = widget.store.list();
+    });
   }
 
   /// Yeni resim: önce tuval şeklini seç.
@@ -66,6 +71,23 @@ class _GalleryScreenState extends State<GalleryScreen> {
       ),
     );
     if (f != null) await _open(format: f);
+  }
+
+  Future<void> _startMode(ModeKind kind) async {
+    switch (kind) {
+      case ModeKind.free:
+        await _new();
+      case ModeKind.mandala:
+        await _open(
+          format: CanvasFormat.mandala,
+          mode: const ArtMode.mandala(),
+        );
+      case ModeKind.coloring || ModeKind.numbers:
+        final mode = await Navigator.of(context).push<ArtMode>(
+          MaterialPageRoute(builder: (_) => PicturePickerScreen(kind: kind)),
+        );
+        if (mode != null && mounted) await _open(mode: mode);
+    }
   }
 
   Widget _formatTile(CanvasFormat f, VoidCallback onTap) {
@@ -124,6 +146,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Future<void> _open({
     Artwork? artwork,
     CanvasFormat format = CanvasFormat.portrait,
+    ArtMode mode = ArtMode.free,
   }) async {
     await Navigator.of(context).push(
       PageRouteBuilder(
@@ -132,6 +155,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           store: widget.store,
           artworkId: artwork?.id,
           format: artwork?.format ?? format,
+          mode: artwork?.mode ?? mode,
         ),
         transitionsBuilder: (_, anim, _, child) => FadeTransition(
           opacity: anim,
@@ -209,16 +233,19 @@ class _GalleryScreenState extends State<GalleryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _new,
-        backgroundColor: Wood.accent,
-        foregroundColor: Wood.dark,
-        icon: const Icon(Icons.brush_rounded),
-        label: const Text(
-          'Yeni resim',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
+      // yatay telefonda kartların üstünü kapatmasın (Serbest Resim kartı aynı işi görür)
+      floatingActionButton: MediaQuery.sizeOf(context).height < 500
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _new,
+              backgroundColor: Wood.accent,
+              foregroundColor: Wood.dark,
+              icon: const Icon(Icons.brush_rounded),
+              label: const Text(
+                'Yeni resim',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -244,6 +271,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
               ),
             ),
           ),
+          SliverToBoxAdapter(child: _modes()),
+          SliverToBoxAdapter(child: _heading('Resimlerim')),
           FutureBuilder<List<Artwork>>(
             future: _items,
             builder: (context, snap) {
@@ -284,9 +313,61 @@ class _GalleryScreenState extends State<GalleryScreen> {
     );
   }
 
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 20, 18, 12),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: Wood.cream,
+        ),
+      ),
+    ),
+  );
+
+  /// Resim yapma modları: telefonda 2×2, geniş ekranda yan yana.
+  Widget _modes() {
+    const items = [
+      (ModeKind.free, 'Serbest Resim', 'Boş tuval, palet, fırça'),
+      (ModeKind.coloring, 'Boyama Kitabı', 'Hazır çizimleri boya'),
+      (ModeKind.numbers, 'Sayılarla Boya', 'Numarayı takip et'),
+      (ModeKind.mandala, 'Mandala', 'Simetrik desenler çiz'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _heading('Ne yapmak istersin?'),
+        LayoutBuilder(
+          builder: (context, c) => GridView.count(
+            shrinkWrap: true,
+            primary: false,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            crossAxisCount: c.maxWidth >= 640 ? 4 : 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 1.12,
+            children: [
+              for (final (kind, title, text) in items)
+                ModeCard(
+                  kind: kind,
+                  title: title,
+                  text: text,
+                  onTap: () => _startMode(kind),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _empty() {
     return Padding(
-      padding: const EdgeInsets.all(40),
+      padding: const EdgeInsets.fromLTRB(40, 16, 40, 110),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -315,7 +396,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Tüpten boya al, palette karıştır ve fırçayla tuvale sür.',
+            'Yukarıdan bir mod seç; resimlerin burada birikecek.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFFBFA98C)),
           ),
@@ -369,7 +450,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
             children: [
               Expanded(
                 child: Text(
-                  date,
+                  a.mode.kind == ModeKind.free
+                      ? date
+                      : '${a.mode.title} · $date',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Color(0xFFBFA98C),
                     fontSize: 13,

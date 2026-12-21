@@ -10,10 +10,15 @@ import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/art_mode.dart';
 import '../data/artwork_store.dart';
+import '../data/line_art.dart';
 import '../engine/brush.dart';
+import '../engine/overlays.dart';
 import '../engine/paint_surface.dart';
+import '../engine/region_map.dart';
 import '../widgets/coach_marks.dart';
+import '../widgets/mode_widgets.dart';
 import '../widgets/studio_widgets.dart';
 import '../widgets/surface_view.dart';
 
@@ -47,10 +52,12 @@ class StudioScreen extends StatefulWidget {
     required this.store,
     this.artworkId,
     this.format = CanvasFormat.portrait,
+    this.mode = ArtMode.free,
   });
   final ArtworkStore store;
   final String? artworkId;
   final CanvasFormat format;
+  final ArtMode mode;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -81,11 +88,25 @@ class _StudioScreenState extends State<StudioScreen>
   final List<Float32List> _recent = []; // son karışımlar
   Timer? _autosave;
   int? _lastTube;
+  late ArtMode _mode = widget.mode;
+  NumbersOverlay? _numbers;
+  bool _celebrated = false; // bitiş kutlaması bir kez gösterilir
+
+  bool get _isNumbers => _mode.kind == ModeKind.numbers;
+
+  /// Mandalada izler çoğaldığı için fırça daha küçük tutulur.
+  double get _maxBrush => _mode.kind == ModeKind.mandala ? 24 : 50;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (_mode.kind == ModeKind.mandala) brush.size = 8;
+    // sayılarla boyamada renkler hazırdır: palet yerine ince şerit
+    if (_isNumbers) {
+      _focus = true;
+      brush.size = 14;
+    }
     _load();
   }
 
@@ -93,7 +114,10 @@ class _StudioScreenState extends State<StudioScreen>
     if (widget.artworkId != null) {
       await widget.store.load(id, canvasSurface);
     }
-    if (mounted) setState(() => _loading = false);
+    if (!mounted) return;
+    _setupMode();
+    setState(() => _loading = false);
+    if (_isNumbers) return; // tanıtım paleti anlatır, burada palet yok
     // ilk kullanımda tanıtımı göster
     if (!await widget.store.tourSeen() && mounted) {
       setState(() {
@@ -103,9 +127,99 @@ class _StudioScreenState extends State<StudioScreen>
     }
   }
 
+  void _setupMode() {
+    final s = canvasSurface;
+    switch (_mode.kind) {
+      case ModeKind.free:
+        break;
+      case ModeKind.coloring:
+        final art = LineArt.byId(_mode.picture);
+        s
+          ..mask = RegionMap(art, s.w, s.h).ids
+          ..lockToRegion = true
+          ..overlay = LineArtOverlay(art);
+      case ModeKind.numbers:
+        final art = LineArt.byId(_mode.picture);
+        final o = NumbersOverlay(s, RegionMap(art, s.w, s.h));
+        s.overlay = _numbers = o;
+        _celebrated = o.complete;
+        // yarım kalan resimde ilk bitmemiş sayıdan devam et
+        var n = 1;
+        while (n < art.colors.length && o.isDone(n)) {
+          n++;
+        }
+        _selectNumber(n);
+        o.addListener(_numbersChanged);
+      case ModeKind.mandala:
+        s
+          ..folds = _mode.folds
+          ..mirror = _mode.mirror
+          ..overlay = MandalaOverlay(s);
+    }
+  }
+
+  void _selectNumber(int n) {
+    final o = _numbers!;
+    o.select(n);
+    brush.loadPaint(TubeColor('', o.art.colors[n - 1]).absorbance);
+  }
+
+  void _numbersChanged() {
+    if (!mounted || _celebrated || !_numbers!.complete) return;
+    _celebrated = true;
+    HapticFeedback.heavyImpact();
+    _saveNow();
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(
+          Icons.emoji_events_rounded,
+          color: Wood.accent,
+          size: 44,
+        ),
+        title: const Text('Tamamladın!'),
+        content: Text(
+          '${_numbers!.art.name} bitti. Resmin galeride seni bekliyor.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Kapat'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(c);
+              _exportSheet();
+            },
+            child: const Text('Kaydet / paylaş'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _setMandala({int? folds, bool? mirror}) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _mode = ArtMode.mandala(
+        folds: folds ?? _mode.folds,
+        mirror: mirror ?? _mode.mirror,
+      );
+      canvasSurface
+        ..folds = _mode.folds
+        ..mirror = _mode.mirror;
+    });
+    (canvasSurface.overlay as MandalaOverlay?)?.refresh();
+    if (_canvasSaved || widget.artworkId != null) {
+      widget.store.saveMode(id, _mode);
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _numbers?.dispose();
     _autosave?.cancel();
     super.dispose();
   }
@@ -127,6 +241,9 @@ class _StudioScreenState extends State<StudioScreen>
     try {
       // boş resim galeriye düşmesin: tuvale hiç dokunulmadıysa kaydetme
       if (canvasSurface.dirty || widget.artworkId != null || _canvasSaved) {
+        if (_mode.kind != ModeKind.free) {
+          await widget.store.saveMode(id, _mode);
+        }
         await widget.store.save(id, canvasSurface);
         _canvasSaved = true;
       }
@@ -207,7 +324,7 @@ class _StudioScreenState extends State<StudioScreen>
   );
 
   void _setFocus(bool v) {
-    if (v == _focus) return;
+    if (v == _focus || _isNumbers) return;
     HapticFeedback.lightImpact();
     setState(() => _focus = v);
   }
@@ -358,17 +475,14 @@ class _StudioScreenState extends State<StudioScreen>
           );
           _toast('Fotoğraflara kaydedildi');
         } on GalException catch (e) {
-          _toast(
-            switch (e.type) {
-              GalExceptionType.permissionDenied =>
-                'Fotoğraflar izni verilmedi. Ayarlar > EmuPaint > Fotoğraflar '
-                    'bölümünden izin verebilirsin.',
-              GalExceptionType.notEnoughSpace =>
-                'Cihazda yeterli yer yok, kaydedilemedi.',
-              _ => 'Resim kaydedilemedi, lütfen tekrar dene.',
-            },
-            icon: Icons.error_outline,
-          );
+          _toast(switch (e.type) {
+            GalExceptionType.permissionDenied =>
+              'Fotoğraflar izni verilmedi. Ayarlar > EmuPaint > Fotoğraflar '
+                  'bölümünden izin verebilirsin.',
+            GalExceptionType.notEnoughSpace =>
+              'Cihazda yeterli yer yok, kaydedilemedi.',
+            _ => 'Resim kaydedilemedi, lütfen tekrar dene.',
+          }, icon: Icons.error_outline);
         }
       case 'share':
         final png = await canvasSurface.toPng();
@@ -386,6 +500,8 @@ class _StudioScreenState extends State<StudioScreen>
                 : box.localToGlobal(Offset.zero) & box.size,
           ),
         );
+      case 'help' when _mode.kind != ModeKind.free:
+        await _modeHelp();
       case 'help':
         setState(() {
           _focus = false;
@@ -396,7 +512,156 @@ class _StudioScreenState extends State<StudioScreen>
     }
   }
 
+  Future<void> _modeHelp() async {
+    final tour = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(_mode.title),
+        content: Text(switch (_mode.kind) {
+          ModeKind.coloring =>
+            'Rengini tüpten al ya da palette karıştır, bir bölgeye dokunup '
+                'boya. "Çizgide kal" açıkken boya, başladığın bölgenin dışına '
+                'çıkmaz.',
+          ModeKind.numbers =>
+            'Alttan bir numara seç. O numaranın boş yerleri taralı görünür; '
+                'boya yalnız oralara sürülür. Küçük bölgeler için iki parmakla '
+                'yakınlaş.',
+          _ =>
+            'Tuvalin herhangi bir yerine çiz, desen bütün dilimlerde '
+                'tekrarlanır. Dilim sayısını ve aynayı üstten değiştir. '
+                'Kılavuz çizgileri kaydedilen resimde görünmez.',
+        }),
+        actions: [
+          if (!_isNumbers)
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Aletleri göster'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Tamam'),
+          ),
+        ],
+      ),
+    );
+    if (tour == true && mounted) {
+      setState(() {
+        _focus = false;
+        _tour = true;
+      });
+    }
+  }
+
   // ------------------------------------------------------------------ düzen
+
+  /// Moda özel kısa kontroller (tuvalin üstünde).
+  Widget _modeBar() {
+    Widget chip(String label, bool on, VoidCallback tap, {IconData? icon}) =>
+        Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: tap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 34,
+              constraints: const BoxConstraints(minWidth: 38),
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? Wood.accent : Colors.white10,
+                borderRadius: BorderRadius.circular(17),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 16, color: on ? Wood.dark : Wood.cream),
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: on ? Wood.dark : Wood.cream,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+    final Widget child;
+    switch (_mode.kind) {
+      case ModeKind.free:
+        return const SizedBox.shrink();
+      case ModeKind.coloring:
+        final on = canvasSurface.lockToRegion;
+        child = chip('Çizgide kal', on, () {
+          HapticFeedback.selectionClick();
+          setState(() {
+            canvasSurface
+              ..lockToRegion = !on
+              ..maskValue = -1;
+          });
+        }, icon: on ? Icons.lock_rounded : Icons.lock_open_rounded);
+      case ModeKind.mandala:
+        child = Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            for (final n in ArtMode.foldChoices)
+              chip('$n', _mode.folds == n, () => _setMandala(folds: n)),
+            const SizedBox(width: 4),
+            chip(
+              'Ayna',
+              _mode.mirror,
+              () => _setMandala(mirror: !_mode.mirror),
+              icon: Icons.flip_rounded,
+            ),
+          ],
+        );
+      case ModeKind.numbers:
+        final o = _numbers;
+        if (o == null) return const SizedBox(height: 34);
+        child = ListenableBuilder(
+          listenable: o,
+          builder: (_, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 150,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: o.progress,
+                    minHeight: 7,
+                    color: Wood.accent,
+                    backgroundColor: Colors.white12,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '%${(o.progress * 100).floor()}',
+                style: const TextStyle(
+                  color: Wood.cream,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        );
+    }
+    return SizedBox(
+      height: 34,
+      child: Center(
+        child: FittedBox(fit: BoxFit.scaleDown, child: child),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -414,7 +679,7 @@ class _StudioScreenState extends State<StudioScreen>
                   if (wide) {
                     return Column(
                       children: [
-                        _topBar(),
+                        _topBar(modeBar: true),
                         Expanded(
                           child: Row(
                             children: [
@@ -443,6 +708,11 @@ class _StudioScreenState extends State<StudioScreen>
                   return Column(
                     children: [
                       _topBar(),
+                      if (_mode.kind != ModeKind.free)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                          child: _modeBar(),
+                        ),
                       Expanded(child: canvas),
                       AnimatedSize(
                         duration: const Duration(milliseconds: 260),
@@ -519,7 +789,7 @@ class _StudioScreenState extends State<StudioScreen>
     ),
   ];
 
-  Widget _topBar() {
+  Widget _topBar({bool modeBar = false}) {
     Widget btn(IconData icon, String tip, VoidCallback? onTap) => Padding(
       padding: const EdgeInsets.only(left: 6),
       child: IconButton.filled(
@@ -537,6 +807,35 @@ class _StudioScreenState extends State<StudioScreen>
         icon: Icon(icon, size: 22),
       ),
     );
+    // logo: EMU işareti + "Paint"
+    final logo = Semantics(
+      label: 'EmuPaint',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Image.asset(
+            'assets/brand/mark.png',
+            height: 24,
+            filterQuality: FilterQuality.medium,
+          ),
+          const SizedBox(width: 6),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 1),
+            child: Text(
+              'Paint',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                height: 1,
+                color: Wood.accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
       child: Row(
@@ -549,36 +848,16 @@ class _StudioScreenState extends State<StudioScreen>
               color: Wood.cream,
             ),
           ),
-          // logo: EMU işareti + "Paint"
-          Semantics(
-            label: 'EmuPaint',
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Image.asset(
-                  'assets/brand/mark.png',
-                  height: 24,
-                  filterQuality: FilterQuality.medium,
-                ),
-                const SizedBox(width: 6),
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 1),
-                  child: Text(
-                    'Paint',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                      height: 1,
-                      color: Wood.accent,
-                    ),
-                  ),
-                ),
-              ],
+          if (modeBar) ...[
+            logo,
+            Expanded(child: _modeBar()),
+          ] else
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(fit: BoxFit.scaleDown, child: logo),
+              ),
             ),
-          ),
-          const Spacer(),
           btn(
             Icons.undo_rounded,
             'Geri al',
@@ -661,22 +940,35 @@ class _StudioScreenState extends State<StudioScreen>
                               surface: canvasSurface,
                               brush: brush,
                               zoomable: true,
-                              onPick: _picked,
-                              onStrokeStart: canvasSurface.pushUndo,
+                              onPick: _isNumbers ? null : _picked,
+                              onStrokeStart: () {
+                                canvasSurface.pushUndo();
+                                // renk hiç bitmesin ve karışmasın
+                                final o = _numbers;
+                                if (o != null) {
+                                  brush.loadPaint(
+                                    TubeColor(
+                                      '',
+                                      o.art.colors[o.selected - 1],
+                                    ).absorbance,
+                                  );
+                                }
+                              },
                               onStrokeEnd: () {
                                 _scheduleSave();
                                 setState(() {});
                               },
                             ),
                             // odak modu düğmesi
-                            Positioned(
-                              right: 8,
-                              bottom: 8,
-                              child: _FocusButton(
-                                focus: _focus,
-                                onTap: () => _setFocus(!_focus),
+                            if (!_isNumbers)
+                              Positioned(
+                                right: 8,
+                                bottom: 8,
+                                child: _FocusButton(
+                                  focus: _focus,
+                                  onTap: () => _setFocus(!_focus),
+                                ),
                               ),
-                            ),
                             // boyut seçilirken fırçanın gerçek izini göster
                             IgnorePointer(
                               child: Center(
@@ -743,7 +1035,7 @@ class _StudioScreenState extends State<StudioScreen>
       ),
       child: Slider(
         min: 3,
-        max: 50,
+        max: _maxBrush,
         value: brush.size,
         onChangeStart: (_) => setState(() => _sizing = true),
         onChangeEnd: (_) => setState(() => _sizing = false),
@@ -783,11 +1075,16 @@ class _StudioScreenState extends State<StudioScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (var i = 0; i < tubes.length; i++)
-                PaintTube(
-                  color: tubes[i].color,
-                  name: tubes[i].name,
-                  selected: _lastTube == i,
-                  onTap: () => _pickTube(i),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: PaintTube(
+                      color: tubes[i].color,
+                      name: tubes[i].name,
+                      selected: _lastTube == i,
+                      onTap: () => _pickTube(i),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -910,11 +1207,16 @@ class _StudioScreenState extends State<StudioScreen>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 for (var i = 0; i < tubes.length; i++)
-                  PaintTube(
-                    color: tubes[i].color,
-                    name: tubes[i].name,
-                    selected: _lastTube == i,
-                    onTap: () => _pickTube(i),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: PaintTube(
+                        color: tubes[i].color,
+                        name: tubes[i].name,
+                        selected: _lastTube == i,
+                        onTap: () => _pickTube(i),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -959,32 +1261,55 @@ class _StudioScreenState extends State<StudioScreen>
 
   /// Odak modunda tuvalin altında (yatayda yanında) kalan ince şerit.
   Widget _strip({bool vertical = false}) {
-    final swatches = <Widget>[
-      for (final c in _recent)
-        _Swatch(
-          color: _rgb(c),
-          ring: true,
-          onTap: () {
-            brush.loadPaint(c);
-            HapticFeedback.selectionClick();
-            setState(() => _lastTube = null);
-          },
-        ),
-      for (var i = 0; i < tubes.length; i++)
-        _Swatch(
-          color: tubes[i].color,
-          selected: _lastTube == i,
-          onTap: () {
-            brush.loadPaint(tubes[i].absorbance);
-            HapticFeedback.selectionClick();
-            setState(() => _lastTube = i);
-          },
-        ),
-    ];
+    final o = _numbers;
+    if (o == null) return _stripBody(vertical, _stripColors());
+    return ListenableBuilder(
+      listenable: o,
+      builder: (_, _) => _stripBody(vertical, [
+        for (var n = 1; n <= o.art.colors.length; n++)
+          NumberSwatch(
+            number: n,
+            color: o.art.colors[n - 1],
+            progress: (o.coverage[n] / NumbersOverlay.doneAt).clamp(0, 1),
+            done: o.isDone(n),
+            selected: o.selected == n,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _selectNumber(n));
+            },
+          ),
+      ]),
+    );
+  }
+
+  List<Widget> _stripColors() => [
+    for (final c in _recent)
+      _Swatch(
+        color: _rgb(c),
+        ring: true,
+        onTap: () {
+          brush.loadPaint(c);
+          HapticFeedback.selectionClick();
+          setState(() => _lastTube = null);
+        },
+      ),
+    for (var i = 0; i < tubes.length; i++)
+      _Swatch(
+        color: tubes[i].color,
+        selected: _lastTube == i,
+        onTap: () {
+          brush.loadPaint(tubes[i].absorbance);
+          HapticFeedback.selectionClick();
+          setState(() => _lastTube = i);
+        },
+      ),
+  ];
+
+  Widget _stripBody(bool vertical, List<Widget> swatches) {
     final preview = ListenableBuilder(
       listenable: canvasSurface,
       builder: (_, _) => GestureDetector(
-        onTap: _wipe,
+        onTap: _isNumbers ? null : _wipe,
         child: BrushPreview(
           color: _brushColor,
           load: brush.load,
@@ -1002,7 +1327,7 @@ class _StudioScreenState extends State<StudioScreen>
       ),
       child: Slider(
         min: 3,
-        max: 50,
+        max: _maxBrush,
         value: brush.size,
         onChangeStart: (_) => setState(() => _sizing = true),
         onChangeEnd: (_) => setState(() => _sizing = false),
@@ -1025,15 +1350,17 @@ class _StudioScreenState extends State<StudioScreen>
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: Column(
           children: [
-            _Handle(onDown: () => _setFocus(false), down: false),
-            preview,
-            const SizedBox(height: 6),
+            if (_isNumbers)
+              const SizedBox(height: 12)
+            else
+              _Handle(onDown: () => _setFocus(false), down: false),
+            if (!_isNumbers) ...[preview, const SizedBox(height: 6)],
             Flexible(
-              flex: 2,
+              flex: _isNumbers ? 4 : 2,
               child: GridView.count(
                 shrinkWrap: true,
                 padding: EdgeInsets.zero,
-                crossAxisCount: 3,
+                crossAxisCount: _isNumbers ? 2 : 3,
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
                 children: swatches,
@@ -1073,14 +1400,16 @@ class _StudioScreenState extends State<StudioScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _Handle(onDown: () => _setFocus(false), down: false),
+            if (_isNumbers)
+              const SizedBox(height: 12)
+            else
+              _Handle(onDown: () => _setFocus(false), down: false),
             Row(
               children: [
-                preview,
-                const SizedBox(width: 10),
+                if (!_isNumbers) ...[preview, const SizedBox(width: 10)],
                 Expanded(
                   child: SizedBox(
-                    height: 34,
+                    height: _isNumbers ? 46 : 34,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: swatches.length,
@@ -1187,9 +1516,10 @@ class _StudioScreenState extends State<StudioScreen>
   }
 
   Widget _side({bool compact = false}) {
-    return SizedBox(
+    final column = SizedBox(
       width: 64,
       child: Column(
+        mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Tooltip(
             message: 'Fırçayı sil',
@@ -1215,7 +1545,10 @@ class _StudioScreenState extends State<StudioScreen>
               ),
             ),
           ),
-          if (compact) const Spacer() else Expanded(child: _sizeSlider()),
+          if (compact)
+            const SizedBox(height: 12)
+          else
+            Expanded(child: _sizeSlider()),
           // fırça boyayı aldıkça/harcadıkça anlık güncellenir
           ListenableBuilder(
             listenable: Listenable.merge([canvasSurface, ?palette]),
@@ -1228,6 +1561,13 @@ class _StudioScreenState extends State<StudioScreen>
         ],
       ),
     );
+    // alçak ekranda sığmazsa küçülür
+    return compact
+        ? Center(
+            widthFactor: 1,
+            child: FittedBox(fit: BoxFit.scaleDown, child: column),
+          )
+        : column;
   }
 
   /// Yüzen, buzlu cam görünümlü alet çubuğu.

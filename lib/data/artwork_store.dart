@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../engine/paint_surface.dart';
+import 'art_mode.dart';
 
 /// Tuval şekli ve çözünürlüğü.
 class CanvasFormat {
@@ -17,6 +18,9 @@ class CanvasFormat {
   static const square = CanvasFormat('Kare', 1400, 1400);
   static const all = [portrait, landscape, square];
 
+  /// Mandala: kopyalanan izler akıcı kalsın diye daha küçük.
+  static const mandala = CanvasFormat('Mandala', 1000, 1000);
+
   /// Eski sürümde kaydedilmiş resimler.
   static const legacy = CanvasFormat('Yatay', 1024, 768);
 }
@@ -28,11 +32,13 @@ class Artwork {
     this.thumb,
     this.modified, [
     this.format = CanvasFormat.landscape,
+    this.mode = ArtMode.free,
   ]);
   final String id;
   final File thumb;
   final DateTime modified;
   final CanvasFormat format;
+  final ArtMode mode;
 }
 
 /// Resimleri cihazda saklar: her resim için ıslak boya durumu (.paint)
@@ -64,7 +70,9 @@ class ArtworkStore extends ChangeNotifier {
     for (final f in d.listSync().whereType<File>()) {
       if (!f.path.endsWith('.png')) continue;
       final id = f.uri.pathSegments.last.replaceAll('.png', '');
-      items.add(Artwork(id, f, f.statSync().modified, _formatOf(d, id)));
+      items.add(
+        Artwork(id, f, f.statSync().modified, _formatOf(d, id), _modeOf(d, id)),
+      );
     }
     items.sort((a, b) => b.modified.compareTo(a.modified));
     return items;
@@ -76,10 +84,21 @@ class ArtworkStore extends ChangeNotifier {
     if (!f.existsSync()) return CanvasFormat.legacy;
     final p = f.readAsStringSync().split('x');
     final w = int.tryParse(p.first) ?? 1024, h = int.tryParse(p.last) ?? 768;
-    for (final c in CanvasFormat.all) {
+    for (final c in [...CanvasFormat.all, CanvasFormat.mandala]) {
       if (c.w == w && c.h == h) return c;
     }
     return CanvasFormat('Özel', w, h);
+  }
+
+  /// Resmin modu: yanındaki .mode dosyasından; yoksa serbest resim.
+  ArtMode _modeOf(Directory d, String id) {
+    final f = File('${d.path}/$id.mode');
+    return f.existsSync() ? ArtMode.parse(f.readAsStringSync()) : ArtMode.free;
+  }
+
+  Future<void> saveMode(String id, ArtMode mode) async {
+    final d = await dir;
+    await File('${d.path}/$id.mode').writeAsString(mode.encode());
   }
 
   /// Paleti resimle birlikte saklar (kaldığın karışımlar kaybolmasın).
@@ -125,7 +144,7 @@ class ArtworkStore extends ChangeNotifier {
 
   Future<void> delete(String id) async {
     final d = await dir;
-    for (final ext in ['paint', 'png', 'palette', 'size']) {
+    for (final ext in ['paint', 'png', 'palette', 'size', 'mode']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.delete();
     }
@@ -135,7 +154,7 @@ class ArtworkStore extends ChangeNotifier {
   Future<String> duplicate(String id) async {
     final d = await dir;
     final nid = newId();
-    for (final ext in ['paint', 'png', 'palette', 'size']) {
+    for (final ext in ['paint', 'png', 'palette', 'size', 'mode']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.copy('${d.path}/$nid.$ext');
     }

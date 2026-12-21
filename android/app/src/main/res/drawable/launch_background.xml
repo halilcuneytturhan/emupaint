@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Açılış ekranı: koyu ahşap zemin ve ortada uygulama simgesi -->
+<!-- Açılış ekranı: düz koyu ahşap zemin; logo uygulamanın açılış animasyonunda belirir -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/emupaint_bg" />
-    <item>
-        <bitmap android:gravity="center" android:src="@mipmap/ic_launcher" />
-    </item>
 </layer-list>
