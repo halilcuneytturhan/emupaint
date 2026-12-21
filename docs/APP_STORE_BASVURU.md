@@ -111,3 +111,44 @@ None. The app is not in a regulated industry and uses no third-party content; al
 3. Pricing and Availability → Base Country: Türkiye, fiyat 29,99 TL → AB ülkeleri + Çin kaldır (Paid Apps Agreement Business bölümünde Active olmalı)
 4. Görseller: `EmuPaint_AppStore_Ekranlar/` (iPhone 6.9" kutusu 1179×2556, iPad 13" kutusu)
 5. Metinler, gizlilik URL'si (Turkish), App Privacy, yaş, inceleme notu + video → Add for Review → Submit
+
+## 7. 1.1.0 güncellemesi
+
+Bundle ID, fiyat ve gizlilik cevapları değişmedi; yeni izin yok.
+
+### Bu sürümdeki yenilikler
+```
+Atölye büyüdü!
+
+• Boyama Kitabı: 16 çizim, çizginin dışına taşmadan boya
+• Sayılarla Boya: numarayı seç, resim ortaya çıksın
+• Adım Adım Çiz: kılavuzu izleyerek çizmeyi öğren
+• Mandala: simetrik desenler
+• Kazıma: siyahı kazı, altından renkler çıksın
+• 8 boya takımı ve özel renk seçici
+• Yeni aletler: mürekkep ucu, kuru fırça, sprey, boya kovası, silgi
+• Düz çizgi, dikdörtgen ve daire; çizgi sabitleyici, ızgara ve perspektif kılavuzu, ayna, tuval rengi
+```
+
+### Açıklamada değişecek "ARAÇLAR" bölümü
+```
+ALTI MOD
+• Serbest Resim, Boyama Kitabı, Sayılarla Boya
+• Adım Adım Çiz, Mandala, Kazıma
+• 16 hazır çizim
+
+ARAÇLAR
+• 8 boya takımı ve özel renk seçici
+• Yuvarlak, yassı ve kuru fırça, boya bıçağı, mürekkep ucu, sprey, boya kovası, parmak, silgi
+• Düz çizgi, dikdörtgen, daire ve çizgi sabitleyici
+• Izgara ve perspektif kılavuzu, ayna, tuval rengi
+• Ayarlanabilir fırça boyutu, kalem basıncı desteği
+• Renk damlalığı: tuvalde ya da palette basılı tut
+• Geri al / ileri al, iki parmakla yakınlaştırma
+```
+
+### İnceleme notunda 3. maddenin yenisi (İngilizce)
+```
+3) HOW TO REVIEW
+No login or account. The home screen shows six modes; tap any card to start. "Serbest Resim" is free painting: tap a paint tube to load the brush, mix on the wooden palette, paint on the canvas. "Boyama Kitabı" (coloring book), "Sayılarla Boya" (paint by numbers) and "Adım Adım Çiz" (learn to draw) first ask you to pick a picture. "Mandala" repeats strokes symmetrically. "Kazıma" is scratch art: drag to reveal colors. The compass button at the top opens drawing aids (shapes, line smoothing, guides). The "..." button saves to Photos or opens the share sheet. Paintings are saved automatically on the home screen. All drawings in the app are our own.
+```

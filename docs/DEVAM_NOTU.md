@@ -4,12 +4,12 @@ Son güncelleme: 21 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 
 ## 0. Kısaca durum
 
-- **EmuPaint 1.0, 11 Aralık 2026'da App Store incelemesine gönderildi.** Apple'ın cevabı bekleniyor.
-- Gönderilen build: Codemagic'te `main`'den alınan en yeni build. Bez düzeltmesi, Fotoğraflar izni düzeltmesi ve palet bildirimi düzeltmesi bu build'de var (commit `0dcf344`).
+- **EmuPaint 1.0 onaylandı** (kullanıcı 21 Aralık 2026'da bildirdi). Sırada **1.1.0 güncellemesi** var; metni `docs/APP_STORE_BASVURU.md` bölüm 7'de.
+- 1.0'ın build'i: Codemagic'te `main`'den alınan en yeni build. Bez düzeltmesi, Fotoğraflar izni düzeltmesi ve palet bildirimi düzeltmesi bu build'de var (commit `0dcf344`).
 - Yayın şekli **Manual release**: onay gelince kullanıcı "Release This Version"a basacak.
 - **Google Play'e şimdilik başvurulmayacak** (kullanıcı kararı).
 
-- **21 Aralık: `main`'e yeni modlar ve açılış animasyonu eklendi (1.1 içeriği).** İncelemedeki 1.0 build'inde bunlar **yok**. 1.0 reddedilir ve yalnız küçük bir düzeltme gerekirse `main`'den alınan build yeni modları da içerir; bunu istemiyorsan `5353f02`'den dal aç. `pubspec` sürümü bilerek 1.0.0 bırakıldı: 1.1 gönderilirken `1.1.0` yapılmalı, mağaza metni ve ekran görüntüleri yenilenmeli.
+- **21 Aralık: `main`'e yeni modlar ve açılış animasyonu eklendi (1.1 içeriği).** 1.0 build'inde bunlar **yok**. `pubspec` sürümü 1.1.0 yapıldı. Göndermeden önce TestFlight'ta gerçek cihazda denenmeli; ekran görüntüleri henüz yenilenmedi.
 
 ## 1. Sıradaki adım
 
@@ -47,7 +47,7 @@ Son güncelleme: 21 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 | Repo | `github.com/halilcuneytturhan/emupaint`, dal `main` |
 | Teknoloji | Flutter (Dart ^3.14.2, Flutter 3.50.2), iOS 15+, iPhone + iPad |
 | Bundle ID | `com.emupaint.app` (iOS + Android `applicationId`). Android `namespace` / Kotlin paketi `com.emupaint.emupaint` kaldı, mağazayı etkilemez. |
-| Sürüm | 1.0.0, build numarası Codemagic `$BUILD_NUMBER` |
+| Sürüm | 1.1.0, build numarası Codemagic `$BUILD_NUMBER` |
 | Codemagic | `codemagic.yaml` → workflow `ios-app-store`, ASC entegrasyonu **"EmuFit ASC"** (bütün EMU uygulamalarında ortak), TestFlight'a otomatik yükler |
 | GitHub Actions | `.github/workflows/build.yml`: test, imzasız iOS, Android |
 | Ağ / reklam / analitik / IAP | Yok. Resimler yalnız cihazda. |
