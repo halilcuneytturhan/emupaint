@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import '../engine/brush.dart';
 import '../engine/paint_surface.dart';
 
+/// Parmağı sürükleyince ne çizilir?
+enum DrawShape { free, line, rect, ellipse }
+
 /// Bir boya yüzeyini gösterir ve dokunuşları fırça vuruşuna çevirir.
 /// [zoomable] ise iki parmakla yakınlaştırma/kaydırma yapılabilir.
 class SurfaceView extends StatefulWidget {
@@ -20,7 +23,11 @@ class SurfaceView extends StatefulWidget {
     this.onStrokeEnd,
     this.onPick,
     this.steady = 0,
+    this.shape = DrawShape.free,
   });
+
+  /// Serbest değilse: sürüklerken taslak görünür, kaldırınca fırça izler.
+  final DrawShape shape;
 
   /// Çizgi sabitleyici (0 = kapalı): fırça parmağı yumuşatarak izler.
   final double steady;
@@ -47,6 +54,7 @@ class _SurfaceViewState extends State<SurfaceView>
   DateTime _strokeStartTime = DateTime.now();
   Timer? _hold;
   Offset _downPos = Offset.zero;
+  (Offset, Offset)? _draft; // şeklin iki ucu, yüzey pikseli
   Offset? _pickAt; // damlalık halkasının yeri
   Color _pickColor = Colors.white;
 
@@ -79,6 +87,7 @@ class _SurfaceViewState extends State<SurfaceView>
     if (widget.onStrokeStart != null) s.revertLast();
     _stroke = null;
     _strokePointer = null;
+    _draft = null;
     final p = (local - _offset) / _scale;
     final col = Float32List(3);
     s.sample(p.dx * s.w / size.width, p.dy * s.h / size.height, col);
@@ -124,7 +133,50 @@ class _SurfaceViewState extends State<SurfaceView>
     return (p.dx * sx, p.dy * sy, r);
   }
 
+  bool get _shaping =>
+      widget.shape != DrawShape.free && widget.brush.tool != Tool.fill;
+
+  /// Şeklin fırçanın izleyeceği noktaları.
+  List<Offset> _outline(Offset a, Offset b) {
+    switch (widget.shape) {
+      case DrawShape.free:
+        return const [];
+      case DrawShape.line:
+        return [a, b];
+      case DrawShape.rect:
+        return [a, Offset(b.dx, a.dy), b, Offset(a.dx, b.dy), a];
+      case DrawShape.ellipse:
+        final c = (a + b) / 2, r = (b - a) / 2;
+        final n = math.max(24, (r.distance / 3).ceil());
+        return [
+          for (var i = 0; i <= n; i++)
+            c +
+                Offset(
+                  math.cos(2 * math.pi * i / n) * r.dx,
+                  math.sin(2 * math.pi * i / n) * r.dy,
+                ),
+        ];
+    }
+  }
+
+  /// Düze ya da kareye çok yakınsa tam oturt.
+  Offset _snap(Offset a, Offset b) {
+    final d = b - a;
+    if (widget.shape == DrawShape.line) {
+      const q = math.pi / 4;
+      final t = (d.direction / q).round() * q;
+      return (d.direction - t).abs() < 0.06
+          ? a + Offset.fromDirection(t, d.distance)
+          : b;
+    }
+    final m = math.max(d.dx.abs(), d.dy.abs());
+    return (d.dx.abs() - d.dy.abs()).abs() < m * 0.07
+        ? a + Offset(m * d.dx.sign, m * d.dy.sign)
+        : b;
+  }
+
   void _endStroke() {
+    if (_draft != null) setState(() => _draft = null);
     if (_stroke == null) return;
     _stroke = null;
     _strokePointer = null;
@@ -154,6 +206,7 @@ class _SurfaceViewState extends State<SurfaceView>
                     250;
                 if (young) {
                   widget.surface.revertLast();
+                  _draft = null;
                   _stroke = null;
                   _strokePointer = null;
                 } else {
@@ -207,6 +260,13 @@ class _SurfaceViewState extends State<SurfaceView>
             if (e.pointer != _strokePointer || _stroke == null) return;
             if ((e.localPosition - _downPos).distance > 10) _hold?.cancel();
             final (x, y, r) = _map(e, size);
+            if (_shaping) {
+              if (!_moved && (e.localPosition - _downPos).distance < 6) return;
+              _moved = true;
+              final a = Offset(_x, _y);
+              setState(() => _draft = (a, _snap(a, Offset(x, y))));
+              return;
+            }
             _stroke!.r = r;
             final k = 1 - widget.steady;
             _x += (x - _x) * k;
@@ -226,7 +286,21 @@ class _SurfaceViewState extends State<SurfaceView>
               return;
             }
             if (e.pointer != _strokePointer) return;
-            if (!_moved) {
+            if (_draft case (final a, final b)?) {
+              final pts = _outline(a, b);
+              final r = widget.brush.size * widget.surface.w / size.width;
+              final s = Stroke(
+                widget.surface,
+                widget.brush,
+                pts.first.dx,
+                pts.first.dy,
+                r,
+              );
+              for (final p in pts.skip(1)) {
+                s.moveTo(p.dx, p.dy);
+              }
+            } else if (!_moved ||
+                widget.surface.toolFor(widget.brush.tool) == Tool.fill) {
               _stroke?.tap();
             } else if (widget.steady > 0) {
               // geride kalan fırça parmağın kalktığı yere ulaşsın
@@ -267,6 +341,19 @@ class _SurfaceViewState extends State<SurfaceView>
                     ),
                   ),
                 ),
+              if (_draft case (final a, final b)?)
+                IgnorePointer(
+                  child: ClipRect(
+                    child: CustomPaint(
+                      painter: _DraftPainter(
+                        _outline(a, b),
+                        size.width / widget.surface.w,
+                        _scale,
+                        _offset,
+                      ),
+                    ),
+                  ),
+                ),
               if (_pickAt != null)
                 Positioned(
                   left: _pickAt!.dx - 28,
@@ -298,6 +385,32 @@ class _SurfaceViewState extends State<SurfaceView>
       },
     );
   }
+}
+
+/// Şeklin taslağı: açık ve koyu zeminde de görünen ince çift çizgi.
+class _DraftPainter extends CustomPainter {
+  _DraftPainter(this.pts, this.unit, this.scale, this.offset);
+  final List<Offset> pts;
+  final double unit, scale;
+  final Offset offset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..addPolygon([for (final p in pts) p * unit * scale + offset], false);
+    for (final (w, c) in const [(4.0, Colors.black54), (2.0, Colors.white)]) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w
+          ..color = c,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DraftPainter old) => true;
 }
 
 class _ZoomBadge extends StatelessWidget {

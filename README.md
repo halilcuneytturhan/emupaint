@@ -7,11 +7,11 @@ iOS ve Android için Flutter ile yazılmış, ahşap atölye temalı resim uygul
 - Altı mod: Serbest Resim, Boyama Kitabı ("Çizgide kal"), Sayılarla Boya, Adım Adım Çiz (kılavuzla çizmeyi öğretir), Mandala (4/6/8/12 dilim, ayna), Kazıma (siyahın altından renk çıkar)
 - 16 hazır çizim; üç modda da kullanılır
 - 8 boya takımı (Klasik, Pastel, Doğa, Gün Batımı, Okyanus, Portre, Neon, Retro) ve özel renk seçici
-- Çizim yardımcıları: çizgi sabitleyici, üçler kuralı / ızgara / perspektif kılavuzu, ayna, tuval rengi
+- Çizim yardımcıları: şekiller (düz çizgi, dikdörtgen, daire), çizgi sabitleyici, üçler kuralı / ızgara / perspektif kılavuzu, ayna, tuval rengi
 - Şövale üstünde keten tuval, ışıkla kabaran kalın boya dokusu
 - 8 tüp (6 temel renk + siyah + beyaz); tüpe dokununca palete boya sıkılır
 - Ahşap palette gerçekçi renk karıştırma (mavi + sarı = yeşil)
-- Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, mürekkep ucu, kuru fırça, sprey, parmak, silgi
+- Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, mürekkep ucu, kuru fırça, sprey, boya kovası, parmak, silgi
 - Su kavanozu: fırçayı batırınca boya incelir, saydamlaşır ve daha kolay karışır
 - Fırça boyutu (seçerken tuvalde önizleme), bezle fırça temizleme, kalem basıncı desteği
 - İlk girişte 5 adımlık tanıtım (menüdeki "Nasıl kullanılır?" ile tekrar açılır)

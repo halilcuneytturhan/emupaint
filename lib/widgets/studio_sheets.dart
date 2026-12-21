@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/palettes.dart';
 import '../engine/overlays.dart';
 import 'studio_widgets.dart';
+import 'surface_view.dart';
 
 const _sheetColor = Color(0xFF3A1D0F);
 
@@ -277,6 +278,14 @@ class DrawAids {
   double steady = 0;
   GuideKind guide = GuideKind.none;
   bool mirror = false;
+  DrawShape shape = DrawShape.free;
+
+  /// Açık bir yardımcı var mı? (düğmesi renkli görünür)
+  bool get active =>
+      steady > 0 ||
+      guide != GuideKind.none ||
+      mirror ||
+      shape != DrawShape.free;
 }
 
 /// Çizim yardımcıları. Seçimler anında uygulanır.
@@ -321,6 +330,17 @@ Future<void> showDrawAids(
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
+          ),
+          _title('Şekil çiz'),
+          choices(
+            const [
+              (DrawShape.free, 'Serbest'),
+              (DrawShape.line, 'Düz çizgi'),
+              (DrawShape.rect, 'Dikdörtgen'),
+              (DrawShape.ellipse, 'Daire'),
+            ],
+            aids.shape,
+            (v) => aids.shape = v,
           ),
           _title('Çizgi sabitleyici'),
           choices(

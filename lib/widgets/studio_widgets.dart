@@ -212,6 +212,28 @@ class _ToolPainter extends CustomPainter {
         ]) {
           canvas.drawCircle(o, 1.6, fill);
         }
+      case Tool.fill:
+        canvas.drawPath(
+          Path()
+            ..moveTo(13, 5)
+            ..lineTo(25, 17)
+            ..lineTo(14, 28)
+            ..lineTo(3, 17)
+            ..close(),
+          line,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(28, 19)
+            ..quadraticBezierTo(32, 26, 28, 27)
+            ..quadraticBezierTo(24, 26, 28, 19),
+          fill,
+        );
+        head = Path()
+          ..moveTo(3, 17)
+          ..lineTo(25, 17)
+          ..lineTo(14, 28)
+          ..close();
       case Tool.eraser:
         canvas.drawLine(const Offset(12, 29), const Offset(28, 29), line);
         canvas.drawPath(

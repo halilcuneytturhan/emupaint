@@ -49,6 +49,7 @@ const _toolNames = {
   Tool.liner: ('Mürekkep ucu', 'İnce uç'),
   Tool.dry: ('Kuru fırça', 'Kuru'),
   Tool.spray: ('Sprey boya', 'Sprey'),
+  Tool.fill: ('Boya kovası', 'Kova'),
   Tool.finger: ('Parmak', 'Parmak'),
   Tool.eraser: ('Silgi', 'Silgi'),
 };
@@ -102,6 +103,12 @@ class _StudioScreenState extends State<StudioScreen>
       Tool.knife,
       Tool.liner,
       Tool.eraser,
+    ],
+    // boyama kitabında kova öne gelir
+    ModeKind.coloring => [
+      Tool.round,
+      Tool.fill,
+      ...Tool.values.where((t) => t != Tool.round && t != Tool.fill),
     ],
     _ => Tool.values,
   };
@@ -633,7 +640,8 @@ class _StudioScreenState extends State<StudioScreen>
         content: Text(switch (_mode.kind) {
           ModeKind.coloring =>
             'Rengini tüpten al ya da palette karıştır, bir bölgeye dokunup '
-                'boya. "Çizgide kal" açıkken boya, başladığın bölgenin dışına '
+                'boya. Kova, dokunduğun bölgeyi tek seferde doldurur. '
+                '"Çizgide kal" açıkken boya, başladığın bölgenin dışına '
                 'çıkmaz.',
           ModeKind.numbers =>
             'Alttan bir numara seç. O numaranın boş yerleri taralı görünür; '
@@ -934,7 +942,7 @@ class _StudioScreenState extends State<StudioScreen>
     CoachStep(
       _kTools,
       'Aletini seç',
-      'Fırçalar, bıçak, mürekkep ucu, sprey, silgi: şeridi kaydırınca hepsi çıkar. '
+      'Fırçalar, bıçak, mürekkep ucu, sprey, kova, silgi: şeridi kaydırınca hepsi çıkar. '
           'Resmin kendiliğinden kaydedilir.',
       icon: Icons.handyman_outlined,
     ),
@@ -942,14 +950,19 @@ class _StudioScreenState extends State<StudioScreen>
 
   Widget _topBar({bool modeBar = false}) {
     final narrow = MediaQuery.sizeOf(context).width < 380;
-    Widget btn(IconData icon, String tip, VoidCallback? onTap) => Padding(
+    Widget btn(
+      IconData icon,
+      String tip,
+      VoidCallback? onTap, {
+      bool on = false,
+    }) => Padding(
       padding: EdgeInsets.only(left: narrow ? 3 : 6),
       child: IconButton.filled(
         visualDensity: narrow ? VisualDensity.compact : null,
         tooltip: tip,
         onPressed: onTap,
         style: IconButton.styleFrom(
-          backgroundColor: Wood.cream,
+          backgroundColor: on ? Wood.accent : Wood.cream,
           foregroundColor: Wood.mid,
           disabledBackgroundColor: Wood.cream.withValues(alpha: 0.25),
           disabledForegroundColor: Wood.mid,
@@ -1014,7 +1027,12 @@ class _StudioScreenState extends State<StudioScreen>
             ),
           if (!_noPalette)
             btn(Icons.palette_rounded, 'Boya takımı', _chooseSet),
-          btn(Icons.architecture_rounded, 'Çizim yardımcıları', _openAids),
+          btn(
+            Icons.architecture_rounded,
+            'Çizim yardımcıları',
+            _openAids,
+            on: _aids.active,
+          ),
           btn(
             Icons.undo_rounded,
             'Geri al',
@@ -1099,8 +1117,22 @@ class _StudioScreenState extends State<StudioScreen>
                               zoomable: true,
                               onPick: _noPalette ? null : _picked,
                               steady: _aids.steady,
+                              shape: _aids.shape,
                               onStrokeStart: () {
                                 canvasSurface.pushUndo();
+                                if (brush.tool == Tool.fill &&
+                                    brush.load < 0.03) {
+                                  ScaffoldMessenger.of(context)
+                                    ..clearSnackBars()
+                                    ..showSnackBar(
+                                      const SnackBar(
+                                        duration: Duration(seconds: 2),
+                                        content: Text(
+                                          'Kova için önce bir renk al.',
+                                        ),
+                                      ),
+                                    );
+                                }
                                 // renk hiç bitmesin ve karışmasın
                                 final o = _numbers;
                                 if (o != null) {

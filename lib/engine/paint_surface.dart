@@ -436,6 +436,15 @@ class PaintSurface extends ChangeNotifier {
 
   // ---------------------------------------------------------------- fırça izi
 
+  /// Palette ince uç, kuru fırça, sprey ve kova da fırça gibi karıştırır ve
+  /// renk alır; yoksa karışımı fırçaya almanın yolu kalmaz.
+  Tool toolFor(Tool t) => kind == SurfaceKind.wood
+      ? switch (t) {
+          Tool.liner || Tool.dry || Tool.spray || Tool.fill => Tool.round,
+          _ => t,
+        }
+      : t;
+
   /// Tek bir fırça izi. (dx,dy): hareket yönü (birim vektör).
   /// [col]: fırçadaki renk (güncellenir), parmak için ayrı taşıyıcı renk.
   void dab(
@@ -447,7 +456,7 @@ class PaintSurface extends ChangeNotifier {
     double r,
     Float32List col,
   ) {
-    final tool = brush.tool;
+    final tool = toolFor(brush.tool);
     final isFinger = tool == Tool.finger;
     final erase = scratch || tool == Tool.eraser;
     if (tool == Tool.liner) r = math.max(1.3, r * 0.3);
@@ -490,6 +499,7 @@ class PaintSurface extends ChangeNotifier {
           case Tool.dry:
           case Tool.spray:
           case Tool.eraser:
+          case Tool.fill:
             final d2 = (ddx * ddx + ddy * ddy) * invR2;
             if (d2 > 1) continue;
             f = switch (tool) {
@@ -594,8 +604,8 @@ class PaintSurface extends ChangeNotifier {
             nh = load < 0.03 || hh >= 0.14
                 ? hh
                 : hh + (0.14 - hh) * math.min(1, s * 0.6);
-          case Tool.eraser:
-            mixT = 0; // yukarıda işlendi
+          case Tool.eraser || Tool.fill:
+            mixT = 0; // silgi yukarıda işlendi, kova iz bırakmaz
             nh = hh;
         }
         if (mixT > 0) {
@@ -631,6 +641,93 @@ class PaintSurface extends ChangeNotifier {
       // fırçadaki su kullandıkça azalır
       if (water > 0) brush.water = math.max(0.0, water - 0.004);
     }
+    _mark(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
+  }
+
+  /// Pikselin ekranda görünen rengi (0..1), ışık ve parlama hariç.
+  double _shown(int i, int c) {
+    final z = a0, b = z == null ? base[c] : z[i * 3 + c];
+    final cov = math.min(1.0, height[i] * 8);
+    return _ExpLut.get(b + (a[i * 3 + c] - b) * cov) / 255;
+  }
+
+  /// (x,y)'nin bulunduğu alanı tek renge boyar. Boyama kitabında alan,
+  /// çizimin bölgesidir; diğerlerinde aynı renkteki bitişik yer.
+  void fill(double x, double y, Float32List col) {
+    final sx = x.floor(), sy = y.floor();
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
+    final start = sy * w + sx;
+    final m = mask, region = m?[start];
+    final r0 = _shown(start, 0), g0 = _shown(start, 1), b0 = _shown(start, 2);
+    bool same(int i) => m != null
+        ? m[i] == region
+        : (_shown(i, 0) - r0).abs() < 0.14 &&
+              (_shown(i, 1) - g0).abs() < 0.14 &&
+              (_shown(i, 2) - b0).abs() < 0.14;
+
+    // satır satır yayılma: 1 = alanın içi
+    final area = Uint8List(w * h);
+    final stack = <int>[start];
+    var x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+    while (stack.isNotEmpty) {
+      final p = stack.removeLast();
+      if (area[p] == 1) continue;
+      final row = p ~/ w * w, end = row + w - 1;
+      var l = p, r = p;
+      while (l > row && area[l - 1] == 0 && same(l - 1)) {
+        l--;
+      }
+      while (r < end && area[r + 1] == 0 && same(r + 1)) {
+        r++;
+      }
+      area.fillRange(l, r + 1, 1);
+      final py = p ~/ w;
+      x0 = math.min(x0, l - row);
+      x1 = math.max(x1, r - row);
+      y0 = math.min(y0, py);
+      y1 = math.max(y1, py);
+      for (final d in [if (py > 0) -w, if (py < h - 1) w]) {
+        var open = false;
+        for (var i = l + d; i <= r + d; i++) {
+          final ok = area[i] == 0 && same(i);
+          if (ok && !open) stack.add(i);
+          open = ok;
+        }
+      }
+    }
+    // çizginin yumuşak kenarında boşluk kalmasın diye alan 2 piksel taşar
+    final grow = m == null ? 2 : 0;
+    x0 = math.max(0, x0 - grow);
+    y0 = math.max(0, y0 - grow);
+    x1 = math.min(w - 1, x1 + grow);
+    y1 = math.min(h - 1, y1 + grow);
+    for (var g = 0; g < grow; g++) {
+      for (var py = y0; py <= y1; py++) {
+        for (var px = x0; px <= x1; px++) {
+          final i = py * w + px;
+          if (area[i] != 0) continue;
+          bool on(int k) => area[k] != 0 && area[k] <= g + 1;
+          if ((px > 0 && on(i - 1)) ||
+              (px < w - 1 && on(i + 1)) ||
+              (py > 0 && on(i - w)) ||
+              (py < h - 1 && on(i + w))) {
+            area[i] = g + 2;
+          }
+        }
+      }
+    }
+    _touch(x0, y0, x1, y1);
+    for (var py = y0; py <= y1; py++) {
+      for (var px = x0; px <= x1; px++) {
+        final i = py * w + px;
+        if (area[i] == 0) continue;
+        a[i * 3] = col[0];
+        a[i * 3 + 1] = col[1];
+        a[i * 3 + 2] = col[2];
+        if (height[i] < 0.3) height[i] = 0.3;
+      }
+    }
+    dirty = true;
     _mark(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
   }
 

@@ -82,6 +82,7 @@ Son güncelleme: 21 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 
 - **21 Aralık, modlar:** Boyama Kitabı, Sayılarla Boya, Mandala. Mod, resmin yanındaki `.mode` dosyasında saklanır; dosyası olmayan eski resimler serbest sayılır. Testler: `test/modes_test.dart`, `test/screens_test.dart`.
 - **21 Aralık, 2. tur:** Adım Adım Çiz ve Kazıma modları, 8 yeni çizim (toplam 16), 8 boya takımı + özel renk, 4 yeni alet (mürekkep ucu, kuru fırça, sprey, silgi), çizim yardımcıları (`lib/widgets/studio_sheets.dart`). Boya takımı ve tuval rengi resmin yanındaki `.opts` dosyasında saklanır. Testler: `test/pro_tools_test.dart`.
+- **21 Aralık, 3. tur:** Boya kovası (`PaintSurface.fill`; boyama kitabında bölgeyi, diğer modlarda aynı renkteki bitişik alanı doldurur; sayılarla boyamada bilerek yok) ve şekil aracı (`DrawShape`, çizim yardımcılarında). Palette ince uç / kuru / sprey / kova yuvarlak fırça gibi karıştırır (`toolFor`).
 - **21 Aralık, splash:** `lib/screens/intro_screen.dart`, EmuAstro `intro.dart` ile aynı akış (1,5 sn). Native açılış ekranı artık düz `#22100A` (logo iki kez görünmesin diye).
 - **Cihazda denenmedi:** mandalada (özellikle 12 dilim + ayna) çizim akıcılığına TestFlight'ta bakılmalı.
 

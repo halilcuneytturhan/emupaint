@@ -138,6 +138,122 @@ void main() {
     });
   });
 
+  test('kova: çizgiyle çevrili alanı doldurur, dışına taşmaz', () {
+    final s = PaintSurface(200, 200, kind: SurfaceKind.linen);
+    final pen = Brush()
+      ..tool = Tool.liner
+      ..loadPaint(absorbanceOf(const Color(0xFF111111)));
+    final st = Stroke(s, pen, 50, 50, 12);
+    for (final p in const [(150.0, 50.0), (150.0, 150.0), (50.0, 150.0)]) {
+      st.moveTo(p.$1, p.$2);
+    }
+    st.moveTo(50, 50);
+    s.pushUndo();
+    final b = Brush()
+      ..tool = Tool.fill
+      ..loadPaint(blue);
+    Stroke(s, b, 100, 100, 10).tap();
+    bool isBlue(int x, int y) =>
+        (s.a[(y * 200 + x) * 3] - blue[0]).abs() < 1e-5;
+    expect(isBlue(100, 100), isTrue);
+    expect(isBlue(60, 140), isTrue);
+    expect(isBlue(20, 100), isFalse);
+    expect(isBlue(180, 100), isFalse);
+    // çizginin kendisi kalır
+    expect(s.a[(100 * 200 + 150) * 3], greaterThan(blue[0] + 0.3));
+    s.undo();
+    expect(isBlue(100, 100), isFalse);
+  });
+
+  test(
+    'kova: boyama kitabında yalnız dokunulan bölge, kilit kapalıyken de',
+    () {
+      final s = PaintSurface(100, 100, kind: SurfaceKind.linen);
+      s.mask = Uint8List.fromList([
+        for (var i = 0; i < 10000; i++) i % 100 < 50 ? 0 : 1,
+      ]);
+      final b = Brush()
+        ..tool = Tool.fill
+        ..loadPaint(blue);
+      Stroke(s, b, 20, 20, 10).tap();
+      expect(s.height.where((h) => h > 0).length, 5000);
+      expect(s.height[60], 0);
+    },
+  );
+
+  test('palette kova ve ince uç paleti bozmaz, karışımdan renk alır', () {
+    for (final t in [Tool.fill, Tool.liner, Tool.spray]) {
+      final p = PaintSurface(200, 200, kind: SurfaceKind.wood);
+      p.blob(100, 100, 40, blue);
+      final b = Brush()
+        ..tool = t
+        ..loadPaint(absorbanceOf(const Color(0xFFF5D21F)))
+        ..load = 0.4;
+      final before = b.color[0];
+      final st = Stroke(p, b, 80, 100, 14);
+      for (var x = 82.0; x < 120; x += 2) {
+        st.moveTo(x, 100);
+      }
+      expect(b.color[0], greaterThan(before + 0.1), reason: '$t');
+      expect(p.height[10 * 200 + 10], 0, reason: '$t');
+    }
+  });
+
+  testWidgets('şekiller: kaldırınca çizilir, kareye yakın olan kare olur', (
+    t,
+  ) async {
+    Future<PaintSurface> draw(DrawShape shape, Offset to) async {
+      final s = PaintSurface(300, 300, kind: SurfaceKind.linen);
+      await t.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox.square(
+              dimension: 300,
+              child: SurfaceView(
+                key: UniqueKey(),
+                surface: s,
+                brush: Brush()
+                  ..size = 6
+                  ..loadPaint(blue),
+                shape: shape,
+              ),
+            ),
+          ),
+        ),
+      );
+      final g = await t.startGesture(const Offset(50, 50));
+      await g.moveTo(const Offset(120, 90));
+      await g.moveTo(to);
+      await t.pump();
+      expect(s.height.every((h) => h == 0), isTrue); // yalnız taslak
+      await g.up();
+      await t.pump(const Duration(seconds: 1));
+      return s;
+    }
+
+    var s = await draw(DrawShape.line, const Offset(250, 55));
+    expect(s.height[50 * 300 + 200], greaterThan(0)); // yataya oturdu
+    s = await draw(DrawShape.rect, const Offset(250, 245));
+    expect(s.height[250 * 300 + 150], greaterThan(0));
+    expect(s.height[150 * 300 + 150], 0);
+    s = await draw(DrawShape.ellipse, const Offset(250, 250));
+    expect(s.height[150 * 300 + 50], greaterThan(0));
+    expect(s.height[50 * 300 + 150], greaterThan(0));
+    expect(s.height[55 * 300 + 55], 0);
+  });
+
+  test('kova büyük tuvalde takılmaz', () {
+    final s = PaintSurface(1200, 1600, kind: SurfaceKind.linen);
+    s.pushUndo();
+    final w = Stopwatch()..start();
+    s.fill(600, 800, blue);
+    s.commit();
+    debugPrint('kova: ${w.elapsedMilliseconds} ms');
+    expect(s.height.every((h) => h >= 0.3), isTrue);
+  });
+
   testWidgets('sabitleyici: çizgi parmağın kalktığı yere ulaşır', (t) async {
     final s = PaintSurface(300, 300, kind: SurfaceKind.linen);
     await t.pumpWidget(

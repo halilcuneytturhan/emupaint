@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'paint_surface.dart';
 
-enum Tool { round, flat, knife, liner, dry, spray, finger, eraser }
+enum Tool { round, flat, knife, liner, dry, spray, fill, finger, eraser }
 
 /// Fırçanın durumu: üstündeki renk, boya miktarı ve kıl dokusu.
 class Brush {
@@ -73,9 +73,11 @@ class Stroke {
   bool _first = true;
   final Float32List carry = Float32List(3);
 
+  Tool get _tool => surface.toolFor(brush.tool);
   Float32List get _col => brush.tool == Tool.finger ? carry : brush.color;
 
   void moveTo(double x, double y) {
+    if (_tool == Tool.fill) return; // kova sürülmez, dokunulur
     final mx = x - _lx, my = y - _ly;
     final dist = math.sqrt(mx * mx + my * my);
     if (dist < 0.5) return;
@@ -86,7 +88,7 @@ class Stroke {
     final dl = math.sqrt(_dx * _dx + _dy * _dy);
     _dx /= dl;
     _dy /= dl;
-    final step = math.max(1.0, r * (brush.tool == Tool.liner ? 0.06 : 0.18));
+    final step = math.max(1.0, r * (_tool == Tool.liner ? 0.06 : 0.18));
     var t = step - _rem;
     while (t <= dist) {
       _dab(_lx + mx * t / dist, _ly + my * t / dist);
@@ -132,9 +134,26 @@ class Stroke {
     s.dab(x, y, _dx, _dy, brush, r, _col);
   }
 
+  /// Kova: dokunulan alanı, simetri açıksa karşılıklarıyla birlikte doldurur.
+  void _fill() {
+    if (brush.load < 0.03) return;
+    final s = surface, n = s.folds, cx = s.w / 2, cy = s.h / 2;
+    for (var k = 0; k < n; k++) {
+      final a = 2 * math.pi * k / n, ca = math.cos(a), sa = math.sin(a);
+      for (final f in s.mirror ? const [1.0, -1.0] : const [1.0]) {
+        final px = (_lx - cx) * f, py = _ly - cy;
+        s.fill(cx + px * ca - py * sa, cy + px * sa + py * ca, brush.color);
+      }
+    }
+  }
+
   /// Dokunup kaldırınca tek bir iz bırak.
   void tap() {
-    _dab(_lx, _ly);
+    if (_tool == Tool.fill) {
+      _fill();
+    } else {
+      _dab(_lx, _ly);
+    }
     surface.commit();
   }
 }
