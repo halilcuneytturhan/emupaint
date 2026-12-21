@@ -15,6 +15,8 @@ class EmptyStore extends ArtworkStore {
   @override
   Future<List<Artwork>> list() async => [];
   @override
+  Future<void> saveOptions(String id, Map<String, String> o) async {}
+  @override
   Future<void> save(String id, PaintSurface s) async {}
   @override
   Future<void> saveMode(String id, ArtMode mode) async {}
@@ -31,7 +33,7 @@ void main() {
     }
     expect(find.byType(IntroScreen), findsNothing);
     expect(find.byType(GalleryScreen), findsOneWidget);
-    expect(find.byType(ModeCard), findsNWidgets(4));
+    expect(find.byType(ModeCard), findsNWidgets(6));
   });
 
   testWidgets('hareket azaltılmışken de galeriye geçilir', (t) async {
@@ -67,7 +69,9 @@ void main() {
       for (final (title, bar) in const [
         ('Boyama Kitabı', 'Çizgide kal'),
         ('Sayılarla Boya', '%0'),
+        ('Adım Adım Çiz', 'Adım 1 / 7'),
         ('Mandala', 'Ayna'),
+        ('Kazıma', 'Mürekkep ucu'),
       ]) {
         final card = find.widgetWithText(ModeCard, title);
         await t.ensureVisible(card);
@@ -75,7 +79,7 @@ void main() {
         await t.tap(card);
         await t.pump();
         await t.pump(const Duration(seconds: 1));
-        if (title != 'Mandala') {
+        if (title != 'Mandala' && title != 'Kazıma') {
           await t.ensureVisible(find.text('Kelebek'));
           await t.pump();
           await t.tap(find.text('Kelebek'));
@@ -84,7 +88,10 @@ void main() {
         }
         await t.pump(const Duration(milliseconds: 100));
         expect(find.byType(StudioScreen), findsOneWidget);
-        expect(find.text(bar), findsOneWidget);
+        expect(
+          title == 'Kazıma' ? find.byTooltip(bar) : find.text(bar),
+          findsOneWidget,
+        );
         await t.tap(find.byTooltip('Galeri'));
         await t.pump();
         await t.pump(const Duration(seconds: 1));

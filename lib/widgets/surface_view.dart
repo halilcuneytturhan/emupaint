@@ -19,7 +19,11 @@ class SurfaceView extends StatefulWidget {
     this.onStrokeStart,
     this.onStrokeEnd,
     this.onPick,
+    this.steady = 0,
   });
+
+  /// Çizgi sabitleyici (0 = kapalı): fırça parmağı yumuşatarak izler.
+  final double steady;
 
   final PaintSurface surface;
   final Brush brush;
@@ -39,6 +43,7 @@ class _SurfaceViewState extends State<SurfaceView>
   Stroke? _stroke;
   int? _strokePointer;
   bool _moved = false;
+  double _x = 0, _y = 0; // sabitleyicinin fırça konumu
   DateTime _strokeStartTime = DateTime.now();
   Timer? _hold;
   Offset _downPos = Offset.zero;
@@ -179,6 +184,8 @@ class _SurfaceViewState extends State<SurfaceView>
             _strokeStartTime = DateTime.now();
             widget.onStrokeStart?.call();
             final (x, y, r) = _map(e, size);
+            _x = x;
+            _y = y;
             _stroke = Stroke(widget.surface, widget.brush, x, y, r);
           },
           onPointerMove: (e) {
@@ -201,7 +208,10 @@ class _SurfaceViewState extends State<SurfaceView>
             if ((e.localPosition - _downPos).distance > 10) _hold?.cancel();
             final (x, y, r) = _map(e, size);
             _stroke!.r = r;
-            _stroke!.moveTo(x, y);
+            final k = 1 - widget.steady;
+            _x += (x - _x) * k;
+            _y += (y - _y) * k;
+            _stroke!.moveTo(_x, _y);
             _moved = true;
           },
           onPointerUp: (e) {
@@ -216,7 +226,14 @@ class _SurfaceViewState extends State<SurfaceView>
               return;
             }
             if (e.pointer != _strokePointer) return;
-            if (!_moved) _stroke?.tap();
+            if (!_moved) {
+              _stroke?.tap();
+            } else if (widget.steady > 0) {
+              // geride kalan fırça parmağın kalktığı yere ulaşsın
+              final (x, y, _) = _map(e, size);
+              _stroke?.moveTo((_x + x) / 2, (_y + y) / 2);
+              _stroke?.moveTo(x, y);
+            }
             _endStroke();
           },
           onPointerCancel: (e) {
@@ -234,7 +251,7 @@ class _SurfaceViewState extends State<SurfaceView>
                   painter: _SurfacePainter(widget.surface, _scale, _offset),
                 ),
               ),
-              if (widget.surface.overlay case final o?)
+              for (final o in [?widget.surface.guide, ?widget.surface.overlay])
                 IgnorePointer(
                   child: RepaintBoundary(
                     child: ClipRect(

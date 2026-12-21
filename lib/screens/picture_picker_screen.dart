@@ -4,10 +4,16 @@ import '../data/art_mode.dart';
 import '../data/line_art.dart';
 import '../widgets/studio_widgets.dart';
 
-/// Boyama kitabı ve sayılarla boyama için çizim seçimi.
+/// Boyama kitabı, sayılarla boyama ve adım adım çizim için resim seçimi.
 class PicturePickerScreen extends StatelessWidget {
   const PicturePickerScreen({super.key, required this.kind});
   final ModeKind kind;
+
+  ArtMode _mode(String id) => switch (kind) {
+    ModeKind.numbers => ArtMode.numbers(id),
+    ModeKind.steps => ArtMode.steps(id),
+    _ => ArtMode.coloring(id),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +25,7 @@ class PicturePickerScreen extends StatelessWidget {
         foregroundColor: Wood.cream,
         centerTitle: true,
         title: Text(
-          numbers ? 'Sayılarla Boya' : 'Boyama Kitabı',
+          _mode('').title,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
       ),
@@ -34,6 +40,8 @@ class PicturePickerScreen extends StatelessWidget {
                 child: Text(
                   numbers
                       ? 'Bir çizim seç, her bölgeyi kendi numarasının rengiyle doldur.'
+                      : kind == ModeKind.steps
+                      ? 'Bir resim seç, kılavuzu izleyerek kendin çiz.'
                       : 'Bir çizim seç, istediğin renklerle boya.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xFFBFA98C)),
@@ -72,10 +80,7 @@ class PicturePickerScreen extends StatelessWidget {
       label: art.name,
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: () => Navigator.pop(
-          context,
-          numbers ? ArtMode.numbers(art.id) : ArtMode.coloring(art.id),
-        ),
+        onTap: () => Navigator.pop(context, _mode(art.id)),
         child: Column(
           children: [
             Expanded(
@@ -113,12 +118,11 @@ class PicturePickerScreen extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            Text(
-              numbers
-                  ? '${art.colors.length} renk'
-                  : '${art.shapes.length} bölge',
-              style: const TextStyle(color: Color(0xFFBFA98C), fontSize: 12),
-            ),
+            Text(switch (kind) {
+              ModeKind.numbers => '${art.colors.length} renk',
+              ModeKind.steps => '${art.stepCount} adım',
+              _ => '${art.shapes.length} bölge',
+            }, style: const TextStyle(color: Color(0xFFBFA98C), fontSize: 12)),
           ],
         ),
       ),

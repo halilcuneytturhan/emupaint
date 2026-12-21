@@ -13,38 +13,16 @@ import 'package:share_plus/share_plus.dart';
 import '../data/art_mode.dart';
 import '../data/artwork_store.dart';
 import '../data/line_art.dart';
+import '../data/palettes.dart';
 import '../engine/brush.dart';
 import '../engine/overlays.dart';
 import '../engine/paint_surface.dart';
 import '../engine/region_map.dart';
 import '../widgets/coach_marks.dart';
 import '../widgets/mode_widgets.dart';
+import '../widgets/studio_sheets.dart';
 import '../widgets/studio_widgets.dart';
 import '../widgets/surface_view.dart';
-
-class TubeColor {
-  const TubeColor(this.name, this.color);
-  final String name;
-  final Color color;
-
-  Float32List get absorbance => Float32List.fromList([
-    toAbsorbance(color.r),
-    toAbsorbance(color.g),
-    toAbsorbance(color.b),
-  ]);
-}
-
-/// 6 temel renk + siyah + beyaz. Diğer her şey palette karıştırılır.
-const tubes = [
-  TubeColor('Titan beyazı', Color(0xFFF7F5EE)),
-  TubeColor('Limon sarısı', Color(0xFFF5D21F)),
-  TubeColor('Ateş kırmızısı', Color(0xFFD7261E)),
-  TubeColor('Gül pembesi', Color(0xFFB0185A)),
-  TubeColor('Gök mavisi', Color(0xFF1A8FC9)),
-  TubeColor('Deniz mavisi', Color(0xFF1E3F9E)),
-  TubeColor('Toprak', Color(0xFF7A4A26)),
-  TubeColor('Kömür siyahı', Color(0xFF1E1E24)),
-];
 
 class StudioScreen extends StatefulWidget {
   const StudioScreen({
@@ -62,6 +40,18 @@ class StudioScreen extends StatefulWidget {
   @override
   State<StudioScreen> createState() => _StudioScreenState();
 }
+
+/// Aletlerin tam ve kısa adları.
+const _toolNames = {
+  Tool.round: ('Yuvarlak fırça', 'Yuvarlak'),
+  Tool.flat: ('Yassı fırça', 'Yassı'),
+  Tool.knife: ('Boya bıçağı', 'Bıçak'),
+  Tool.liner: ('Mürekkep ucu', 'İnce uç'),
+  Tool.dry: ('Kuru fırça', 'Kuru'),
+  Tool.spray: ('Sprey boya', 'Sprey'),
+  Tool.finger: ('Parmak', 'Parmak'),
+  Tool.eraser: ('Silgi', 'Silgi'),
+};
 
 class _StudioScreenState extends State<StudioScreen>
     with WidgetsBindingObserver {
@@ -92,7 +82,29 @@ class _StudioScreenState extends State<StudioScreen>
   NumbersOverlay? _numbers;
   bool _celebrated = false; // bitiş kutlaması bir kez gösterilir
 
+  TubeSet _set = TubeSet.all.first;
+  Ground _ground = Ground.all.first;
+  final _aids = DrawAids();
+  List<TubeColor> get tubes => _set.tubes;
+
   bool get _isNumbers => _mode.kind == ModeKind.numbers;
+  bool get _isScratch => _mode.kind == ModeKind.scratch;
+
+  /// Renkler hazır olduğu için palet gösterilmeyen modlar.
+  bool get _noPalette => _isNumbers || _isScratch;
+
+  /// Modda işe yarayan aletler.
+  List<Tool> get _toolset => switch (_mode.kind) {
+    ModeKind.scratch => const [Tool.liner, Tool.round, Tool.flat],
+    ModeKind.numbers => const [
+      Tool.round,
+      Tool.flat,
+      Tool.knife,
+      Tool.liner,
+      Tool.eraser,
+    ],
+    _ => Tool.values,
+  };
 
   /// Mandalada izler çoğaldığı için fırça daha küçük tutulur.
   double get _maxBrush => _mode.kind == ModeKind.mandala ? 24 : 50;
@@ -103,21 +115,36 @@ class _StudioScreenState extends State<StudioScreen>
     WidgetsBinding.instance.addObserver(this);
     if (_mode.kind == ModeKind.mandala) brush.size = 8;
     // sayılarla boyamada renkler hazırdır: palet yerine ince şerit
-    if (_isNumbers) {
+    if (_noPalette) {
       _focus = true;
       brush.size = 14;
+    }
+    if (_isScratch) brush.tool = Tool.liner;
+    if (_mode.kind == ModeKind.steps) {
+      // eskiz için hazır: ince uç ve takımın koyu rengi
+      brush
+        ..tool = Tool.liner
+        ..size = 8
+        ..loadPaint(tubes.last.absorbance);
+      _lastTube = tubes.length - 1;
     }
     _load();
   }
 
   Future<void> _load() async {
     if (widget.artworkId != null) {
+      final o = await widget.store.loadOptions(id);
+      _set = TubeSet.byId(o['tubes']);
+      _ground = Ground.byId(o['ground']);
+      if (_ground.id != Ground.all.first.id) {
+        canvasSurface.setGround(absorbanceOf(_ground.color));
+      }
       await widget.store.load(id, canvasSurface);
     }
     if (!mounted) return;
     _setupMode();
     setState(() => _loading = false);
-    if (_isNumbers) return; // tanıtım paleti anlatır, burada palet yok
+    if (_noPalette) return; // tanıtım paleti anlatır, burada palet yok
     // ilk kullanımda tanıtımı göster
     if (!await widget.store.tourSeen() && mounted) {
       setState(() {
@@ -150,6 +177,13 @@ class _StudioScreenState extends State<StudioScreen>
         }
         _selectNumber(n);
         o.addListener(_numbersChanged);
+      case ModeKind.steps:
+        s.overlay = StepsOverlay(LineArt.byId(_mode.picture), _mode.step);
+      case ModeKind.scratch:
+        s.setScratch(
+          ScratchTheme.byId(_mode.theme).fill(s.w, s.h),
+          cover: widget.artworkId == null,
+        );
       case ModeKind.mandala:
         s
           ..folds = _mode.folds
@@ -161,7 +195,7 @@ class _StudioScreenState extends State<StudioScreen>
   void _selectNumber(int n) {
     final o = _numbers!;
     o.select(n);
-    brush.loadPaint(TubeColor('', o.art.colors[n - 1]).absorbance);
+    brush.loadPaint(absorbanceOf(o.art.colors[n - 1]));
   }
 
   void _numbersChanged() {
@@ -216,6 +250,78 @@ class _StudioScreenState extends State<StudioScreen>
     }
   }
 
+  bool get _stored => _canvasSaved || widget.artworkId != null;
+
+  Map<String, String> get _options => {'tubes': _set.id, 'ground': _ground.id};
+
+  void _setStep(int step) {
+    HapticFeedback.selectionClick();
+    setState(() => _mode = ArtMode.steps(_mode.picture!, step: step));
+    (canvasSurface.overlay! as StepsOverlay).step = step;
+    if (_stored) widget.store.saveMode(id, _mode);
+  }
+
+  void _setTheme(ScratchTheme t) {
+    HapticFeedback.selectionClick();
+    setState(() => _mode = ArtMode.scratch(theme: t.id));
+    canvasSurface.setScratch(
+      t.fill(canvasSurface.w, canvasSurface.h),
+      cover: false,
+    );
+    // galerideki küçük resim de yeni renklerle yenilensin
+    if (_stored) {
+      canvasSurface.dirty = true;
+      _scheduleSave();
+    }
+  }
+
+  /// Boya takımını değiştir ya da özel renk al.
+  Future<void> _chooseSet() async {
+    final r = await showTubeSets(context, _set);
+    if (!mounted || r == null) return;
+    if (r is TubeSet) {
+      if (r.id == _set.id) return;
+      setState(() {
+        _set = r;
+        _lastTube = null;
+      });
+      _resetPalette();
+      if (_stored) await widget.store.saveOptions(id, _options);
+      return;
+    }
+    final c = await showColorPicker(
+      context,
+      brush.load > 0.05 ? _brushColor : tubes[4].color,
+    );
+    if (c == null || !mounted) return;
+    brush.loadPaint(absorbanceOf(c));
+    _picked();
+  }
+
+  void _openAids() => showDrawAids(
+    context,
+    aids: _aids,
+    canMirror: _mode.kind == ModeKind.free,
+    ground: switch (_mode.kind) {
+      ModeKind.free || ModeKind.mandala || ModeKind.steps => _ground,
+      _ => null,
+    },
+    onGround: (g) {
+      _ground = g;
+      canvasSurface.setGround(absorbanceOf(g.color));
+      if (_stored) {
+        canvasSurface.dirty = true;
+        _scheduleSave();
+      }
+    },
+    onChanged: () => setState(() {
+      canvasSurface.guide = _aids.guide == GuideKind.none
+          ? null
+          : GuideOverlay(_aids.guide);
+      if (_mode.kind == ModeKind.free) canvasSurface.mirror = _aids.mirror;
+    }),
+  );
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -244,6 +350,7 @@ class _StudioScreenState extends State<StudioScreen>
         if (_mode.kind != ModeKind.free) {
           await widget.store.saveMode(id, _mode);
         }
+        await widget.store.saveOptions(id, _options);
         await widget.store.save(id, canvasSurface);
         _canvasSaved = true;
       }
@@ -324,7 +431,7 @@ class _StudioScreenState extends State<StudioScreen>
   );
 
   void _setFocus(bool v) {
-    if (v == _focus || _isNumbers) return;
+    if (v == _focus || _noPalette) return;
     HapticFeedback.lightImpact();
     setState(() => _focus = v);
   }
@@ -377,7 +484,7 @@ class _StudioScreenState extends State<StudioScreen>
     }
   }
 
-  void _clearPalette() {
+  void _resetPalette() {
     final p = palette;
     if (p == null) return;
     p.clear();
@@ -386,6 +493,12 @@ class _StudioScreenState extends State<StudioScreen>
       _squeeze(p, i);
     }
     p.commit();
+  }
+
+  void _clearPalette() {
+    final p = palette;
+    if (p == null) return;
+    _resetPalette();
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -526,13 +639,22 @@ class _StudioScreenState extends State<StudioScreen>
             'Alttan bir numara seç. O numaranın boş yerleri taralı görünür; '
                 'boya yalnız oralara sürülür. Küçük bölgeler için iki parmakla '
                 'yakınlaş.',
+          ModeKind.steps =>
+            'Mavi çizgilerin üstünden geç, sonra ileri okuna dokun. Büyük '
+                'biçimlerden ayrıntılara gidersin. Son adımdan sonra kılavuz '
+                'gizlenir; resmini istediğin gibi boya. Kılavuz kaydedilen '
+                'resimde görünmez.',
+          ModeKind.scratch =>
+            'Siyah boyayı kazı, altından renkler çıksın. İnce uçla çiz, '
+                'yuvarlak ve yassı uçla geniş alan aç. Alttaki renkleri '
+                'şeritten değiştirebilirsin.',
           _ =>
             'Tuvalin herhangi bir yerine çiz, desen bütün dilimlerde '
                 'tekrarlanır. Dilim sayısını ve aynayı üstten değiştir. '
                 'Kılavuz çizgileri kaydedilen resimde görünmez.',
         }),
         actions: [
-          if (!_isNumbers)
+          if (!_noPalette)
             TextButton(
               onPressed: () => Navigator.pop(c, true),
               child: const Text('Aletleri göster'),
@@ -595,8 +717,37 @@ class _StudioScreenState extends State<StudioScreen>
         );
     final Widget child;
     switch (_mode.kind) {
-      case ModeKind.free:
+      case ModeKind.free || ModeKind.scratch:
         return const SizedBox.shrink();
+      case ModeKind.steps:
+        final n = LineArt.byId(_mode.picture).stepCount;
+        final at = math.min(_mode.step, n);
+        Widget arrow(IconData i, String tip, int to) => IconButton(
+          tooltip: tip,
+          visualDensity: VisualDensity.compact,
+          color: Wood.accent,
+          disabledColor: Colors.white24,
+          onPressed: to < 0 || to > n ? null : () => _setStep(to),
+          icon: Icon(i),
+        );
+        child = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            arrow(Icons.chevron_left_rounded, 'Önceki adım', at - 1),
+            SizedBox(
+              width: 128,
+              child: Text(
+                at == n ? 'Kılavuz gizli' : 'Adım ${at + 1} / $n',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Wood.cream,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            arrow(Icons.chevron_right_rounded, 'Sonraki adım', at + 1),
+          ],
+        );
       case ModeKind.coloring:
         final on = canvasSurface.lockToRegion;
         child = chip('Çizgide kal', on, () {
@@ -708,7 +859,7 @@ class _StudioScreenState extends State<StudioScreen>
                   return Column(
                     children: [
                       _topBar(),
-                      if (_mode.kind != ModeKind.free)
+                      if (_mode.kind != ModeKind.free && !_isScratch)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                           child: _modeBar(),
@@ -783,16 +934,18 @@ class _StudioScreenState extends State<StudioScreen>
     CoachStep(
       _kTools,
       'Aletini seç',
-      'Yuvarlak ve yassı fırça boyar, bıçak kalın boya sürer ya da kazır, parmak boyayı dağıtır. '
+      'Fırçalar, bıçak, mürekkep ucu, sprey, silgi: şeridi kaydırınca hepsi çıkar. '
           'Resmin kendiliğinden kaydedilir.',
       icon: Icons.handyman_outlined,
     ),
   ];
 
   Widget _topBar({bool modeBar = false}) {
+    final narrow = MediaQuery.sizeOf(context).width < 380;
     Widget btn(IconData icon, String tip, VoidCallback? onTap) => Padding(
-      padding: const EdgeInsets.only(left: 6),
+      padding: EdgeInsets.only(left: narrow ? 3 : 6),
       child: IconButton.filled(
+        visualDensity: narrow ? VisualDensity.compact : null,
         tooltip: tip,
         onPressed: onTap,
         style: IconButton.styleFrom(
@@ -819,20 +972,21 @@ class _StudioScreenState extends State<StudioScreen>
             height: 24,
             filterQuality: FilterQuality.medium,
           ),
-          const SizedBox(width: 6),
-          const Padding(
-            padding: EdgeInsets.only(bottom: 1),
-            child: Text(
-              'Paint',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-                height: 1,
-                color: Wood.accent,
+          // dar ekranda düğmelere yer kalsın diye yalnız işaret
+          if (MediaQuery.sizeOf(context).width >= 480)
+            const Padding(
+              padding: EdgeInsets.only(left: 6, bottom: 1),
+              child: Text(
+                'Paint',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  height: 1,
+                  color: Wood.accent,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -858,6 +1012,9 @@ class _StudioScreenState extends State<StudioScreen>
                 child: FittedBox(fit: BoxFit.scaleDown, child: logo),
               ),
             ),
+          if (!_noPalette)
+            btn(Icons.palette_rounded, 'Boya takımı', _chooseSet),
+          btn(Icons.architecture_rounded, 'Çizim yardımcıları', _openAids),
           btn(
             Icons.undo_rounded,
             'Geri al',
@@ -940,17 +1097,15 @@ class _StudioScreenState extends State<StudioScreen>
                               surface: canvasSurface,
                               brush: brush,
                               zoomable: true,
-                              onPick: _isNumbers ? null : _picked,
+                              onPick: _noPalette ? null : _picked,
+                              steady: _aids.steady,
                               onStrokeStart: () {
                                 canvasSurface.pushUndo();
                                 // renk hiç bitmesin ve karışmasın
                                 final o = _numbers;
                                 if (o != null) {
                                   brush.loadPaint(
-                                    TubeColor(
-                                      '',
-                                      o.art.colors[o.selected - 1],
-                                    ).absorbance,
+                                    absorbanceOf(o.art.colors[o.selected - 1]),
                                   );
                                 }
                               },
@@ -960,7 +1115,7 @@ class _StudioScreenState extends State<StudioScreen>
                               },
                             ),
                             // odak modu düğmesi
-                            if (!_isNumbers)
+                            if (!_noPalette)
                               Positioned(
                                 right: 8,
                                 bottom: 8,
@@ -1261,6 +1416,22 @@ class _StudioScreenState extends State<StudioScreen>
 
   /// Odak modunda tuvalin altında (yatayda yanında) kalan ince şerit.
   Widget _strip({bool vertical = false}) {
+    if (_isScratch) {
+      return _stripBody(vertical, [
+        for (final t in ScratchTheme.all)
+          Semantics(
+            button: true,
+            selected: t.id == _mode.theme,
+            label: '${t.name} renkleri',
+            child: _Swatch(
+              color: t.colors.first,
+              gradient: SweepGradient(colors: [...t.colors, t.colors.first]),
+              selected: t.id == _mode.theme,
+              onTap: () => _setTheme(t),
+            ),
+          ),
+      ]);
+    }
     final o = _numbers;
     if (o == null) return _stripBody(vertical, _stripColors());
     return ListenableBuilder(
@@ -1309,7 +1480,7 @@ class _StudioScreenState extends State<StudioScreen>
     final preview = ListenableBuilder(
       listenable: canvasSurface,
       builder: (_, _) => GestureDetector(
-        onTap: _isNumbers ? null : _wipe,
+        onTap: _wipe,
         child: BrushPreview(
           color: _brushColor,
           load: brush.load,
@@ -1350,11 +1521,11 @@ class _StudioScreenState extends State<StudioScreen>
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: Column(
           children: [
-            if (_isNumbers)
+            if (_noPalette)
               const SizedBox(height: 12)
             else
               _Handle(onDown: () => _setFocus(false), down: false),
-            if (!_isNumbers) ...[preview, const SizedBox(height: 6)],
+            if (!_noPalette) ...[preview, const SizedBox(height: 6)],
             Flexible(
               flex: _isNumbers ? 4 : 2,
               child: GridView.count(
@@ -1371,21 +1542,23 @@ class _StudioScreenState extends State<StudioScreen>
               flex: 3,
               child: RotatedBox(quarterTurns: 3, child: slider),
             ),
-            for (final row in [
-              [Tool.round, Tool.flat],
-              [Tool.knife, Tool.finger],
-            ])
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final t in row)
-                    _MiniTool(
+            const SizedBox(height: 4),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                for (final t in _toolset)
+                  Tooltip(
+                    message: _toolNames[t]!.$1,
+                    child: _MiniTool(
                       tool: t,
                       selected: brush.tool == t,
+                      // az alet varsa dokunma alanı büyür
+                      pad: _toolset.length <= 5 ? 8 : 4,
                       onTap: () => setState(() => brush.tool = t),
                     ),
-                ],
-              ),
+                  ),
+              ],
+            ),
           ],
         ),
       );
@@ -1400,13 +1573,13 @@ class _StudioScreenState extends State<StudioScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (_isNumbers)
+            if (_noPalette)
               const SizedBox(height: 12)
             else
               _Handle(onDown: () => _setFocus(false), down: false),
             Row(
               children: [
-                if (!_isNumbers) ...[preview, const SizedBox(width: 10)],
+                if (!_noPalette) ...[preview, const SizedBox(width: 10)],
                 Expanded(
                   child: SizedBox(
                     height: _isNumbers ? 46 : 34,
@@ -1572,18 +1745,6 @@ class _StudioScreenState extends State<StudioScreen>
 
   /// Yüzen, buzlu cam görünümlü alet çubuğu.
   Widget _tools() {
-    const names = {
-      Tool.round: 'Yuvarlak fırça',
-      Tool.flat: 'Yassı fırça',
-      Tool.knife: 'Boya bıçağı',
-      Tool.finger: 'Parmak',
-    };
-    const shortNames = {
-      Tool.round: 'Yuvarlak',
-      Tool.flat: 'Yassı',
-      Tool.knife: 'Bıçak',
-      Tool.finger: 'Parmak',
-    };
     return ClipRRect(
       borderRadius: BorderRadius.circular(30),
       child: BackdropFilter(
@@ -1603,72 +1764,80 @@ class _StudioScreenState extends State<StudioScreen>
             ),
             border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
           ),
-          child: Row(
-            children: [
-              for (final t in Tool.values)
-                Expanded(
-                  child: Tooltip(
-                    message: names[t]!,
-                    child: Semantics(
-                      button: true,
-                      selected: brush.tool == t,
-                      label: names[t],
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => brush.tool = t);
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(24),
-                            color: brush.tool == t
-                                ? Colors.white.withValues(alpha: 0.16)
-                                : Colors.transparent,
-                            border: Border.all(
+          child: LayoutBuilder(
+            builder: (_, c) => ListView(
+              scrollDirection: Axis.horizontal,
+              // sığmayan aletler kaydırınca gelir; kenarda yarım görünen alet
+              // devamı olduğunu belli eder
+              children: [
+                for (final t in _toolset)
+                  SizedBox(
+                    width: _toolset.length * 62 <= c.maxWidth
+                        ? c.maxWidth / _toolset.length
+                        : c.maxWidth / ((c.maxWidth / 62).floor() - .5),
+                    child: Tooltip(
+                      message: _toolNames[t]!.$1,
+                      child: Semantics(
+                        button: true,
+                        selected: brush.tool == t,
+                        label: _toolNames[t]!.$1,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => brush.tool = t);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
                               color: brush.tool == t
-                                  ? Colors.white.withValues(alpha: 0.22)
+                                  ? Colors.white.withValues(alpha: 0.16)
                                   : Colors.transparent,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ToolIcon(
-                                t,
-                                size: 22,
+                              border: Border.all(
                                 color: brush.tool == t
-                                    ? Colors.white
-                                    : const Color(0xFFD9CFC5),
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : Colors.transparent,
                               ),
-                              const SizedBox(height: 2),
-                              // yazı tipi: iPhone'da Apple'ın, Android'de Android'in sistem yazı tipi
-                              Text(
-                                shortNames[t]!,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  height: 1.1,
-                                  fontWeight: brush.tool == t
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
+                            ),
+                            alignment: Alignment.center,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ToolIcon(
+                                  t,
+                                  size: 22,
                                   color: brush.tool == t
                                       ? Colors.white
                                       : const Color(0xFFD9CFC5),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 2),
+                                // yazı tipi: iPhone'da Apple'ın, Android'de Android'in sistem yazı tipi
+                                Text(
+                                  _toolNames[t]!.$2,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    height: 1.1,
+                                    fontWeight: brush.tool == t
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: brush.tool == t
+                                        ? Colors.white
+                                        : const Color(0xFFD9CFC5),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1756,10 +1925,12 @@ class _Swatch extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.ring = false,
+    this.gradient,
   });
   final Color color;
   final VoidCallback onTap;
   final bool selected, ring;
+  final Gradient? gradient;
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -1779,10 +1950,12 @@ class _Swatch extends StatelessWidget {
                 : Colors.black45,
             width: selected ? 3 : (ring ? 2 : 1),
           ),
-          gradient: RadialGradient(
-            center: const Alignment(-0.4, -0.5),
-            colors: [Color.lerp(color, Colors.white, 0.35)!, color],
-          ),
+          gradient:
+              gradient ??
+              RadialGradient(
+                center: const Alignment(-0.4, -0.5),
+                colors: [Color.lerp(color, Colors.white, 0.35)!, color],
+              ),
           boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 3)],
         ),
       ),
@@ -1792,10 +1965,12 @@ class _Swatch extends StatelessWidget {
 
 class _MiniTool extends StatelessWidget {
   const _MiniTool({
+    this.pad = 4,
     required this.tool,
     required this.selected,
     required this.onTap,
   });
+  final double pad;
   final Tool tool;
   final bool selected;
   final VoidCallback onTap;
@@ -1804,15 +1979,14 @@ class _MiniTool extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(top: 4),
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(pad),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           color: selected ? Colors.white.withValues(alpha: 0.16) : null,
         ),
         child: ToolIcon(
           tool,
-          size: 22,
+          size: 20,
           color: selected ? Colors.white : const Color(0xFFD9CFC5),
         ),
       ),

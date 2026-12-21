@@ -4,11 +4,14 @@ iOS ve Android için Flutter ile yazılmış, ahşap atölye temalı resim uygul
 
 ## Özellikler
 - Açılış animasyonu (EMU ailesiyle aynı dil): EMU harfleri → boyalı yay → PAINT, arkada renk çemberi
-- Dört mod: Serbest Resim, Boyama Kitabı (8 çizim, "Çizgide kal"), Sayılarla Boya (numaralı bölgeler, ilerleme), Mandala (4/6/8/12 dilim, ayna)
+- Altı mod: Serbest Resim, Boyama Kitabı ("Çizgide kal"), Sayılarla Boya, Adım Adım Çiz (kılavuzla çizmeyi öğretir), Mandala (4/6/8/12 dilim, ayna), Kazıma (siyahın altından renk çıkar)
+- 16 hazır çizim; üç modda da kullanılır
+- 8 boya takımı (Klasik, Pastel, Doğa, Gün Batımı, Okyanus, Portre, Neon, Retro) ve özel renk seçici
+- Çizim yardımcıları: çizgi sabitleyici, üçler kuralı / ızgara / perspektif kılavuzu, ayna, tuval rengi
 - Şövale üstünde keten tuval, ışıkla kabaran kalın boya dokusu
 - 8 tüp (6 temel renk + siyah + beyaz); tüpe dokununca palete boya sıkılır
 - Ahşap palette gerçekçi renk karıştırma (mavi + sarı = yeşil)
-- Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, parmak
+- Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, mürekkep ucu, kuru fırça, sprey, parmak, silgi
 - Su kavanozu: fırçayı batırınca boya incelir, saydamlaşır ve daha kolay karışır
 - Fırça boyutu (seçerken tuvalde önizleme), bezle fırça temizleme, kalem basıncı desteği
 - İlk girişte 5 adımlık tanıtım (menüdeki "Nasıl kullanılır?" ile tekrar açılır)
@@ -34,6 +37,7 @@ Simge koddan üretilir: `flutter test tool/make_icon_test.dart` ve ardından
 - `lib/engine/brush.dart` – fırça, araçlar, vuruş
 - `lib/data/artwork_store.dart` – resimleri cihazda saklama
 - `lib/data/line_art.dart` – boyama kitabı çizimleri (hepsi kodla çizilir; yeni çizim `LineArt.all` listesine eklenir)
+- `lib/data/palettes.dart` – boya takımları, tuval renkleri, kazıma renkleri
 - `lib/engine/region_map.dart`, `overlays.dart` – bölge haritası, çizgi/sayı/kılavuz katmanları
 - `lib/screens/intro_screen.dart` – açılış animasyonu
 - `lib/screens/gallery_screen.dart` – ana ekran (galeri)

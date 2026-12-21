@@ -77,6 +77,7 @@ class PaintSurface extends ChangeNotifier {
   final Set<int> _dirtyTiles = {};
   final Set<int> _decodingTiles = {};
   bool _notifyScheduled = false;
+  static final _rnd = math.Random();
 
   /// Karonun yüzeydeki dikdörtgeni.
   ui.Rect tileRect(int t) {
@@ -96,6 +97,12 @@ class PaintSurface extends ChangeNotifier {
 
   /// Boyanın üstündeki çizgi katmanı (yoksa serbest resim).
   SurfaceOverlay? overlay;
+
+  /// Izgara / perspektif kılavuzu; yalnız ekranda görünür, kaydedilmez.
+  SurfaceOverlay? guide;
+
+  /// Kazıma: tuval siyah boyayla kaplıdır, her alet boyayı kazır.
+  bool scratch = false;
 
   /// Boyanabilir bölge haritası: piksel başına bölge numarası.
   Uint8List? mask;
@@ -368,11 +375,39 @@ class PaintSurface extends ChangeNotifier {
     commit();
   }
 
+  /// Boyanmamış tuvalin rengi. Boyalı yerler değişmez.
+  void setGround(Float32List c) {
+    base.setAll(0, c);
+    for (var i = 0; i < height.length; i++) {
+      if (height[i] == 0) a.setRange(i * 3, i * 3 + 3, base);
+    }
+    _markAll();
+    commit();
+  }
+
+  /// Kazımanın altındaki renkler. [cover]: üstünü siyah boyayla kapla.
+  void setScratch(Float32List colors, {required bool cover}) {
+    scratch = true;
+    a0 = colors;
+    if (cover) _cover();
+    _markAll();
+    commit();
+  }
+
+  void _cover() {
+    a.fillRange(0, a.length, toAbsorbance(0.07));
+    height.fillRange(0, height.length, 0.3);
+  }
+
   void clear() {
     pushUndo();
     _touch(0, 0, w - 1, h - 1);
-    _fillBase();
-    height.fillRange(0, height.length, 0);
+    if (scratch) {
+      _cover();
+    } else {
+      _fillBase();
+      height.fillRange(0, height.length, 0);
+    }
     dirty = true;
     _markAll();
     commit();
@@ -414,6 +449,10 @@ class PaintSurface extends ChangeNotifier {
   ) {
     final tool = brush.tool;
     final isFinger = tool == Tool.finger;
+    final erase = scratch || tool == Tool.eraser;
+    if (tool == Tool.liner) r = math.max(1.3, r * 0.3);
+    // bu aletler tuvaldeki boyayı toplamaz, rengi temiz kalır
+    final clean = erase || tool == Tool.liner || tool == Tool.spray;
     final water = isFinger ? 0.0 : brush.water;
     final load = isFinger ? 0.0 : brush.load;
     final bristles = brush.bristles;
@@ -447,9 +486,17 @@ class PaintSurface extends ChangeNotifier {
         switch (tool) {
           case Tool.round:
           case Tool.finger:
+          case Tool.liner:
+          case Tool.dry:
+          case Tool.spray:
+          case Tool.eraser:
             final d2 = (ddx * ddx + ddy * ddy) * invR2;
             if (d2 > 1) continue;
-            f = 1 - d2 * d2;
+            f = switch (tool) {
+              Tool.liner => d2 < 0.6 ? 1 : (1 - d2) * 2.5,
+              Tool.spray => (1 - d2) * (1 - d2),
+              _ => 1 - d2 * d2,
+            };
           case Tool.flat:
             final u = perp * invR, v = along / flatLen;
             if (u > 1 || u < -1 || v > 1 || v < -1) continue;
@@ -471,6 +518,25 @@ class PaintSurface extends ChangeNotifier {
 
         final i = py * w + px, i3 = i * 3;
         final hh = height[i];
+        if (erase) {
+          final nh = hh * (1 - math.min(1.0, f * 0.8));
+          if (nh < 0.02) {
+            final z = a0;
+            for (var c = 0; c < 3; c++) {
+              a[i3 + c] = z == null ? base[c] : z[i3 + c];
+            }
+          }
+          height[i] = nh < 0.02 ? 0 : nh;
+          continue;
+        }
+        if (tool == Tool.dry) {
+          // seyrek kıllar, boyayı yalnız dokunun tümseklerine bırakır
+          if (b < 0.6) continue;
+          var g = ((px ~/ 2) * 374761393 + (py ~/ 2) * 668265263) & 0x7fffffff;
+          g = ((g ^ (g >> 13)) * 1274126177) & 0x7fffffff;
+          final grain = (g >> 16) & 7;
+          if (grain < 3) continue;
+        }
         final wet = hh > 1 ? 1.0 : hh;
         final sw = s * wet;
         pw += sw;
@@ -514,6 +580,23 @@ class PaintSurface extends ChangeNotifier {
           case Tool.finger:
             mixT = s * 0.35 * (wet > 0.15 ? 1 : wet / 0.15 * 0.4);
             nh = hh * (1 - s * 0.08);
+          case Tool.liner:
+            mixT = load < 0.03 ? 0 : s * (1 - 0.6 * water);
+            nh = load < 0.03 ? hh : math.max(hh, 0.32 * s);
+          case Tool.dry:
+            final le = load * 1.5 > 1 ? 1.0 : load * 1.5;
+            depSum += s * le * 0.5;
+            mixT = s * le * 0.75;
+            nh = le < 0.03 ? hh : math.max(hh, 0.45 * le * b);
+          case Tool.spray:
+            // ince ince üst üste biner: yumuşak geçişler
+            mixT = load < 0.03 ? 0 : s * 0.16 * (0.3 + 1.4 * _rnd.nextDouble());
+            nh = load < 0.03 || hh >= 0.14
+                ? hh
+                : hh + (0.14 - hh) * math.min(1, s * 0.6);
+          case Tool.eraser:
+            mixT = 0; // yukarıda işlendi
+            nh = hh;
         }
         if (mixT > 0) {
           a[i3] += (c0 - a[i3]) * mixT;
@@ -525,7 +608,7 @@ class PaintSurface extends ChangeNotifier {
     }
 
     final area = math.pi * r * r;
-    if (pw > 0) {
+    if (pw > 0 && !clean) {
       var k =
           (pw / area) *
           0.6 *
@@ -543,7 +626,7 @@ class PaintSurface extends ChangeNotifier {
         brush.load = math.min(1.0, brush.load + pw / area * 0.05);
       }
     }
-    if (!isFinger) {
+    if (!isFinger && !erase) {
       brush.load = math.max(0.0, brush.load - depSum / (area * 400));
       // fırçadaki su kullandıkça azalır
       if (water > 0) brush.water = math.max(0.0, water - 0.004);

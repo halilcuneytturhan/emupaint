@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -101,6 +102,21 @@ class ArtworkStore extends ChangeNotifier {
     await File('${d.path}/$id.mode').writeAsString(mode.encode());
   }
 
+  /// Resme özel seçimler: boya takımı, tuval rengi.
+  Future<Map<String, String>> loadOptions(String id) async {
+    final f = File('${(await dir).path}/$id.opts');
+    if (!f.existsSync()) return {};
+    try {
+      return (jsonDecode(await f.readAsString()) as Map).cast<String, String>();
+    } on FormatException {
+      return {}; // yarım yazılmış dosya: varsayılanlarla aç
+    }
+  }
+
+  Future<void> saveOptions(String id, Map<String, String> o) async {
+    await File('${(await dir).path}/$id.opts').writeAsString(jsonEncode(o));
+  }
+
   /// Paleti resimle birlikte saklar (kaldığın karışımlar kaybolmasın).
   Future<void> savePalette(String id, PaintSurface p) async {
     final d = await dir;
@@ -144,7 +160,7 @@ class ArtworkStore extends ChangeNotifier {
 
   Future<void> delete(String id) async {
     final d = await dir;
-    for (final ext in ['paint', 'png', 'palette', 'size', 'mode']) {
+    for (final ext in ['paint', 'png', 'palette', 'size', 'mode', 'opts']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.delete();
     }
@@ -154,7 +170,7 @@ class ArtworkStore extends ChangeNotifier {
   Future<String> duplicate(String id) async {
     final d = await dir;
     final nid = newId();
-    for (final ext in ['paint', 'png', 'palette', 'size', 'mode']) {
+    for (final ext in ['paint', 'png', 'palette', 'size', 'mode', 'opts']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.copy('${d.path}/$nid.$ext');
     }

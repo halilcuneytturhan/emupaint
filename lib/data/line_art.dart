@@ -56,6 +56,66 @@ class LineArt {
     canvas.restore();
   }
 
+  /// Adım adım çizim sırası: büyük biçimlerden ayrıntılara. Her şeklin
+  /// hangi adımda çizildiğini verir (zemin için -1).
+  late final List<int> stepOf = () {
+    double area(ArtShape s) {
+      final b = s.path.getBounds().intersect(
+        const Rect.fromLTWH(0, 0, width, height),
+      );
+      return b.width * b.height;
+    }
+
+    final order = [for (var i = 1; i < shapes.length; i++) i]
+      ..sort((a, b) {
+        final d = area(shapes[b]).compareTo(area(shapes[a]));
+        return d != 0 ? d : a.compareTo(b);
+      });
+    final per = (order.length / 7).ceil();
+    final out = List.filled(shapes.length, -1);
+    var step = 0, n = 0;
+    for (var k = 0; k < order.length; k++) {
+      // eş boydaki şekiller (kanatlar, gözler) aynı adımda kalsın
+      final same =
+          k > 0 &&
+          (area(shapes[order[k]]) - area(shapes[order[k - 1]])).abs() <
+              area(shapes[order[k]]) * 0.02;
+      if (n >= per && !same) {
+        step++;
+        n = 0;
+      }
+      out[order[k]] = step;
+      n++;
+    }
+    return out;
+  }();
+
+  int get stepCount => stepOf.reduce(math.max) + 1 + (lines.isEmpty ? 0 : 1);
+
+  /// Kılavuz: önceki adımlar silik, şimdiki adım belirgin.
+  void paintStep(Canvas canvas, int step, {double weight = 1}) {
+    const page = Rect.fromLTWH(0, 0, width, height);
+    final clear = Paint()..blendMode = BlendMode.clear;
+    final old = _stroke(2.2 * weight)..color = const Color(0x667A8CA3);
+    final now = _stroke(4 * weight)..color = const Color(0xCC1A8FC9);
+    canvas.save();
+    canvas.clipRect(page);
+    canvas.saveLayer(page, Paint());
+    for (var i = 1; i < shapes.length; i++) {
+      canvas.drawPath(shapes[i].path, clear);
+      if (stepOf[i] <= step) {
+        canvas.drawPath(shapes[i].path, stepOf[i] == step ? now : old);
+      }
+    }
+    if (step >= stepCount - 1) {
+      for (final l in lines) {
+        canvas.drawPath(l, now);
+      }
+    }
+    canvas.restore();
+    canvas.restore();
+  }
+
   /// Küçük önizleme: boş (yalnız çizgi) ya da renkli.
   void paintPreview(Canvas canvas, Size size, {required bool colored}) {
     canvas.save();
@@ -158,6 +218,89 @@ class LineArt {
       Color(0xFFCF3F38),
       Color(0xFF7C4D2C),
     ], _sailboat),
+    LineArt._('roket', 'Roket', const [
+      Color(0xFF252B5C),
+      Color(0xFFF9E08A),
+      Color(0xFFF5F3EC),
+      Color(0xFFD9403A),
+      Color(0xFF6CC5E0),
+      Color(0xFFF08A2C),
+      Color(0xFF9B7FC7),
+      Color(0xFFB9BCC8),
+    ], _rocket),
+    LineArt._('kaplumbaga', 'Kaplumbağa', const [
+      Color(0xFFC5E6F0),
+      Color(0xFFF9D55C),
+      Color(0xFF9CC860),
+      Color(0xFF7FB38A),
+      Color(0xFF8A5E34),
+      Color(0xFFD39A4E),
+      Color(0xFF26231F),
+      Color(0xFFF08FA5),
+      Color(0xFFFBF7EA),
+    ], _turtle),
+    LineArt._('penguen', 'Penguen', const [
+      Color(0xFFBBD9EE),
+      Color(0xFFF7FAFB),
+      Color(0xFF2A3044),
+      Color(0xFFF5A02F),
+      Color(0xFFD8423F),
+      Color(0xFF8CC3DE),
+      Color(0xFFF6CF57),
+    ], _penguin),
+    LineArt._('dondurma', 'Dondurma', const [
+      Color(0xFFCFEBE4),
+      Color(0xFFE0A55C),
+      Color(0xFFF39AB4),
+      Color(0xFFFCF0CF),
+      Color(0xFF7A4A33),
+      Color(0xFFD62F3C),
+      Color(0xFF69B56B),
+      Color(0xFF5CB0DB),
+      Color(0xFFF7CF48),
+    ], _iceCream),
+    LineArt._('mantar', 'Mantarlar', const [
+      Color(0xFFD5E8C4),
+      Color(0xFF6B9E57),
+      Color(0xFFD23B34),
+      Color(0xFFFBF4E2),
+      Color(0xFFEAD3A6),
+      Color(0xFF3F7048),
+      Color(0xFFEE9A3E),
+      Color(0xFF8C5B3B),
+    ], _mushrooms),
+    LineArt._('araba', 'Araba', const [
+      Color(0xFFBFE1EE),
+      Color(0xFF66697A),
+      Color(0xFFE0483C),
+      Color(0xFFE9F5F8),
+      Color(0xFF2B2A30),
+      Color(0xFFF6CB45),
+      Color(0xFF74AE5C),
+      Color(0xFFE3B98C),
+      Color(0xFF8D9FC4),
+    ], _car),
+    LineArt._('fener', 'Deniz Feneri', const [
+      Color(0xFF33497F),
+      Color(0xFFF9E394),
+      Color(0xFFF8F4EA),
+      Color(0xFFD23F3A),
+      Color(0xFF7D6A5E),
+      Color(0xFF2F7FA8),
+      Color(0xFF63B3CB),
+      Color(0xFF24242C),
+    ], _lighthouse),
+    LineArt._('dinozor', 'Dinozor', const [
+      Color(0xFFFBE3BC),
+      Color(0xFF7DBB6A),
+      Color(0xFFC9E29A),
+      Color(0xFFEF8E45),
+      Color(0xFF8E6A55),
+      Color(0xFFD9402F),
+      Color(0xFF4C8B52),
+      Color(0xFFFDFBF3),
+      Color(0xFF29252B),
+    ], _dino),
   ];
 }
 
@@ -865,5 +1008,759 @@ void _sailboat(_Pen p) {
       x + 22,
       y - 8,
     ]);
+  }
+}
+
+void _star(_Pen p, int n, double x, double y, double r) => p.add(
+  n,
+  _Pen.poly([
+    for (var i = 0; i < 10; i++) ...[
+      x + math.cos(i * math.pi / 5 - math.pi / 2) * (i.isEven ? r : r * .45),
+      y + math.sin(i * math.pi / 5 - math.pi / 2) * (i.isEven ? r : r * .45),
+    ],
+  ]),
+);
+
+Path _box(double l, double t, double r, double b, [double round = 0]) =>
+    Path()..addRRect(RRect.fromLTRBR(l, t, r, b, Radius.circular(round)));
+
+void _rocket(_Pen p) {
+  p.page(1);
+  for (final (x, y, r) in const [
+    (70.0, 90.0, 26.0), (190.0, 60.0, 16.0), (520.0, 330.0, 24.0), //
+    (60.0, 330.0, 18.0), (110.0, 520.0, 24.0), (540.0, 520.0, 17.0),
+    (400.0, 70.0, 18.0),
+  ]) {
+    _star(p, 2, x, y, r);
+  }
+  // halkalı gezegen
+  p.oval(6, 490, 180, 104, 24, -0.35);
+  p.oval(1, 490, 180, 80, 13, -0.35);
+  p.dot(7, 490, 180, 56);
+  p.add(
+    6,
+    _Pen.cut(
+      _Pen.ovalPath(490, 180, 104, 24, -0.35),
+      _Pen.poly([380, 236, 600, 156, 620, 260, 380, 300]),
+    ),
+  );
+  p.ground(8, [-20, 705, 120, 670, 300, 690, 480, 665, 620, 700]);
+  p.oval(7, 95, 735, 44, 17);
+  p.oval(7, 480, 740, 58, 20);
+  p.oval(7, 300, 765, 32, 12);
+  // alev
+  p.add(
+    4,
+    _Pen.smooth([
+      245,
+      540,
+      355,
+      540,
+      368,
+      590,
+      335,
+      625,
+      300,
+      690,
+      265,
+      625,
+      232,
+      590,
+    ]),
+  );
+  p.add(
+    6,
+    _Pen.smooth([
+      262,
+      540,
+      338,
+      540,
+      342,
+      580,
+      318,
+      605,
+      300,
+      645,
+      282,
+      605,
+      258,
+      580,
+    ]),
+  );
+  p.add(2, _Pen.smooth([280, 540, 320, 540, 320, 570, 300, 602, 280, 570]));
+  p.both(
+    4,
+    _Pen.smooth([368, 390, 420, 430, 450, 500, 445, 575, 405, 535, 355, 520]),
+  );
+  final body = _Pen.smooth([
+    300, 100, 350, 165, 382, 260, 384, 380, 360, 490, 345, 530, //
+    255, 530, 240, 490, 216, 380, 218, 260, 250, 165,
+  ]);
+  p.add(3, body);
+  p.add(4, _Pen.cut(body, _box(150, 60, 450, 205)));
+  p.add(5, _Pen.cut(body, _box(150, 420, 450, 455)));
+  p.dot(8, 300, 285, 50);
+  p.dot(5, 300, 285, 35);
+  p.dot(8, 300, 380, 20);
+  p.add(8, _box(244, 522, 356, 548, 8));
+  p.line([282, 275, 290, 262, 305, 258]);
+}
+
+void _turtle(_Pen p) {
+  p.page(1);
+  p.dot(2, 95, 110, 55);
+  p.cloud(9, 300, 120, 1.0);
+  p.cloud(9, 510, 190, 0.8);
+  p.ground(3, [-20, 560, 150, 535, 320, 555, 480, 530, 620, 560]);
+  p.add(4, _Pen.smooth([70, 545, 25, 560, 8, 590, 60, 592, 110, 580]));
+  // arka ve ön bacaklar
+  p.add(
+    4,
+    _Pen.smooth([95, 540, 175, 540, 190, 610, 185, 660, 110, 662, 92, 610]),
+  );
+  p.add(
+    4,
+    _Pen.smooth([310, 540, 395, 540, 410, 610, 402, 660, 325, 662, 308, 610]),
+  );
+  for (final x in const [120.0, 146.0, 170.0, 336.0, 362.0, 386.0]) {
+    p.line([x - 9, 660, x, 645, x + 9, 660]);
+  }
+  p.add(
+    4,
+    _Pen.smooth([
+      365, 545, 400, 470, 415, 400, 450, 350, 510, 345, 550, 385, 545, 440, //
+      495, 465, 470, 510, 440, 575,
+    ]),
+  );
+  p.dot(9, 500, 392, 19);
+  p.dot(7, 505, 394, 9);
+  p.dot(8, 466, 432, 15);
+  p.line([505, 440, 522, 438, 535, 424]);
+  // kabuk
+  final shell = _Pen.smooth([
+    60,
+    560,
+    75,
+    450,
+    140,
+    350,
+    240,
+    310,
+    340,
+    350,
+    405,
+    450,
+    420,
+    560,
+    240,
+    572, //
+  ]);
+  p.add(6, shell);
+  p.add(
+    5,
+    _Pen.poly([192, 385, 288, 385, 325, 455, 288, 522, 192, 522, 155, 455]),
+  );
+  p.add(
+    5,
+    _Pen.cut(shell, _Pen.poly([172, 372, 210, 290, 270, 290, 308, 372])),
+  );
+  p.add(
+    5,
+    _Pen.cut(
+      shell,
+      _Pen.poly([136, 455, 172, 390, 120, 330, 20, 470, 100, 500]),
+    ),
+  );
+  p.add(
+    5,
+    _Pen.cut(
+      shell,
+      _Pen.poly([344, 455, 308, 390, 360, 330, 460, 470, 380, 500]),
+    ),
+  );
+  p.add(
+    6,
+    _Pen.smooth([48, 545, 240, 556, 432, 545, 440, 568, 240, 588, 40, 568]),
+  );
+  for (final (x, y, n) in const [
+    (60.0, 720.0, 8),
+    (250.0, 735.0, 2),
+    (520.0, 640.0, 8),
+    (450.0, 735.0, 9),
+  ]) {
+    p.flower(n, n == 2 ? 6 : 2, x, y, 36, n: 5, wide: .4);
+  }
+}
+
+void _penguin(_Pen p) {
+  p.page(1);
+  p.add(6, _Pen.poly([-20, 520, 90, 330, 160, 420, 230, 540, -20, 580]));
+  p.add(2, _Pen.poly([90, 330, 125, 375, 98, 392, 78, 378, 62, 380]));
+  // iglo
+  p.add(
+    2,
+    Path()
+      ..addArc(const Rect.fromLTRB(400, 410, 640, 690), math.pi, math.pi)
+      ..close(),
+  );
+  p.line([486, 520, 540, 520, 600, 520]);
+  p.line([474, 465, 520, 465, 600, 465]);
+  p.line([540, 465, 540, 520]);
+  p.line([520, 412, 520, 465]);
+  p.ground(2, [-20, 560, 150, 540, 320, 555, 480, 540, 620, 560]);
+  p.ground(6, [-20, 740, 150, 715, 320, 740, 480, 712, 620, 735]);
+  p.both(
+    4,
+    _Pen.smooth([310, 690, 350, 672, 400, 690, 408, 712, 350, 722, 308, 712]),
+  );
+  p.both(
+    3,
+    _Pen.smooth([400, 370, 450, 430, 478, 520, 462, 560, 430, 530, 395, 480]),
+  );
+  p.add(
+    3,
+    _Pen.smooth([
+      300, 170, 380, 200, 412, 290, 420, 420, 430, 560, 385, 680, 300, 702, //
+      215, 680, 170, 560, 180, 420, 188, 290, 220, 200,
+    ]),
+  );
+  p.add(
+    2,
+    _Pen.smooth([
+      300,
+      390,
+      370,
+      420,
+      392,
+      530,
+      365,
+      645,
+      300,
+      676,
+      235,
+      645,
+      208,
+      530,
+      230,
+      420, //
+    ]),
+  );
+  p.add(
+    2,
+    _Pen.smooth([
+      300, 262, 335, 230, 378, 250, 384, 310, 350, 362, 300, 375, //
+      250, 362, 216, 310, 222, 250, 265, 230,
+    ]),
+  );
+  p.both(3, _Pen.ovalPath(342, 288, 13, 17));
+  p.both(5, _Pen.ovalPath(362, 326, 14, 9));
+  p.add(4, _Pen.smooth([268, 312, 300, 300, 332, 312, 300, 345]));
+  // atkı
+  p.add(
+    7,
+    _Pen.smooth([350, 385, 392, 380, 398, 470, 402, 520, 362, 522, 356, 450]),
+  );
+  p.add(
+    5,
+    _Pen.smooth([192, 352, 300, 386, 408, 352, 416, 392, 300, 428, 184, 392]),
+  );
+  // bere
+  p.add(
+    5,
+    _Pen.smooth([210, 215, 230, 140, 300, 108, 370, 140, 390, 215, 300, 200]),
+  );
+  p.add(
+    7,
+    _Pen.smooth([198, 205, 300, 182, 402, 205, 404, 236, 300, 214, 196, 236]),
+  );
+  p.dot(7, 300, 98, 25);
+  for (final (x, y, r) in const [
+    (60.0, 90.0, 13.0), (140.0, 180.0, 10.0), (90.0, 260.0, 14.0), //
+    (180.0, 60.0, 10.0), (460.0, 80.0, 14.0), (540.0, 170.0, 11.0),
+    (470.0, 250.0, 12.0), (560.0, 320.0, 13.0), (400.0, 40.0, 9.0),
+  ]) {
+    p.dot(2, x, y, r);
+  }
+}
+
+void _iceCream(_Pen p) {
+  p.page(1);
+  for (final (x, y, n) in const [
+    (70.0, 100.0, 9), (520.0, 90.0, 3), (90.0, 420.0, 8), //
+    (530.0, 400.0, 9), (110.0, 680.0, 3), (500.0, 690.0, 8),
+  ]) {
+    _star(p, n, x, y, 38);
+  }
+  final cone = _Pen.poly([178, 470, 422, 470, 300, 775]);
+  p.add(2, cone);
+  // külah kareleri
+  for (var i = 0; i < 4; i++) {
+    for (var k = 0; k <= i; k++) {
+      final y = 700.0 - i * 66, x = 300 + (k - i / 2) * 58;
+      p.add(
+        9,
+        _Pen.cut(cone, _Pen.poly([x, y - 30, x + 26, y, x, y + 30, x - 26, y])),
+      );
+    }
+  }
+  p.add(
+    5,
+    _Pen.smooth([
+      160, 440, 165, 350, 230, 310, 370, 310, 435, 350, 440, 440, //
+      410, 482, 375, 462, 340, 498, 300, 468, 255, 500, 220, 464, 185, 480,
+    ]),
+  );
+  p.add(
+    4,
+    _Pen.smooth([
+      178, 340, 182, 250, 240, 205, 360, 205, 418, 250, 422, 340, //
+      395, 372, 355, 350, 315, 380, 275, 350, 235, 376, 200, 366,
+    ]),
+  );
+  p.add(
+    3,
+    _Pen.smooth([
+      200, 235, 208, 155, 260, 112, 340, 112, 392, 155, 400, 235, //
+      370, 262, 335, 242, 300, 268, 262, 242, 225, 262,
+    ]),
+  );
+  p.dot(6, 300, 90, 34);
+  p.line([300, 60, 308, 35, 335, 20]);
+  p.leaf(7, 312, 40, 55, 0.1, .3);
+  for (final (x, y, a, n) in const [
+    (240.0, 185.0, .5, 8), (300.0, 165.0, -.6, 9), (355.0, 195.0, 1.2, 7), //
+    (285.0, 215.0, 1.5, 6), (225.0, 400.0, -.4, 9), (300.0, 420.0, .8, 3),
+    (375.0, 395.0, -.9, 8),
+    (235.0, 300.0, .9, 6),
+    (320.0, 305.0, -.3, 7),
+    (375.0, 285.0, 1.3, 3),
+  ]) {
+    p.oval(n, x, y, 19, 8, a);
+  }
+}
+
+void _mushrooms(_Pen p) {
+  p.page(1);
+  for (final (x, w) in const [
+    (60.0, 26.0),
+    (205.0, 18.0),
+    (500.0, 30.0),
+    (400.0, 16.0),
+  ]) {
+    p.add(8, _box(x - w, -20, x + w, 640));
+  }
+  p.ground(2, [-20, 570, 140, 545, 320, 575, 480, 545, 620, 570]);
+  p.add(
+    5,
+    _Pen.smooth([
+      255,
+      380,
+      345,
+      380,
+      352,
+      500,
+      385,
+      640,
+      340,
+      672,
+      260,
+      672,
+      215,
+      640,
+      248,
+      500,
+    ]),
+  );
+  p.add(
+    4,
+    _Pen.smooth([210, 400, 300, 380, 390, 400, 372, 440, 300, 455, 228, 440]),
+  );
+  final cap = _Pen.smooth([
+    75,
+    385,
+    95,
+    270,
+    180,
+    170,
+    300,
+    135,
+    420,
+    170,
+    505,
+    270,
+    525,
+    385,
+    420,
+    412,
+    300,
+    400,
+    180,
+    412, //
+  ]);
+  p.add(3, cap);
+  for (final (x, y, r) in const [
+    (300.0, 215.0, 40.0), (190.0, 285.0, 32.0), (410.0, 290.0, 35.0), //
+    (300.0, 335.0, 27.0), (110.0, 355.0, 30.0), (495.0, 360.0, 28.0),
+  ]) {
+    p.add(4, _Pen.cut(cap, _Pen.ovalPath(x, y, r, r * .85)));
+  }
+  // küçük mantarlar
+  for (final (x, y, k) in const [(110.0, 640.0, 1.0), (480.0, 620.0, 1.15)]) {
+    p.add(
+      5,
+      _Pen.smooth([
+        x - 20 * k,
+        y - 40 * k,
+        x + 20 * k,
+        y - 40 * k,
+        x + 26 * k,
+        y + 55 * k,
+        x,
+        y + 65 * k,
+        x - 26 * k,
+        y + 55 * k,
+      ]),
+    );
+    p.add(
+      7,
+      _Pen.smooth([
+        x - 72 * k,
+        y - 30 * k,
+        x - 45 * k,
+        y - 85 * k,
+        x,
+        y - 108 * k,
+        x + 45 * k,
+        y - 85 * k,
+        x + 72 * k,
+        y - 30 * k,
+        x,
+        y - 20 * k,
+      ]),
+    );
+    p.dot(4, x - 22 * k, y - 62 * k, 12 * k);
+    p.dot(4, x + 24 * k, y - 55 * k, 11 * k);
+    p.dot(4, x + 2 * k, y - 87 * k, 9 * k);
+  }
+  // salyangoz
+  p.add(
+    5,
+    _Pen.smooth([
+      215,
+      738,
+      330,
+      735,
+      372,
+      690,
+      392,
+      672,
+      408,
+      690,
+      395,
+      735,
+      350,
+      762,
+      240,
+      762,
+    ]),
+  );
+  p.dot(7, 292, 708, 46);
+  p.dot(4, 292, 708, 28);
+  p.dot(8, 292, 708, 12);
+  p.line([390, 676, 388, 655, 380, 642]);
+  p.line([402, 678, 410, 658, 420, 648]);
+  for (final x in const [30.0, 560.0]) {
+    p.leaf(6, x, 800, 130, -1.9, .16);
+    p.leaf(6, x, 800, 150, -1.5, .14);
+    p.leaf(6, x, 800, 130, -1.1, .16);
+  }
+}
+
+void _car(_Pen p) {
+  p.page(1);
+  p.dot(6, 510, 95, 50);
+  p.cloud(4, 130, 95, 0.9);
+  p.cloud(4, 340, 150, 0.7);
+  for (final (l, t, r, n) in const [
+    (20.0, 260.0, 130.0, 9),
+    (120.0, 190.0, 230.0, 8),
+    (330.0, 240.0, 440.0, 8),
+    (430.0, 200.0, 560.0, 9),
+  ]) {
+    p.add(n, _box(l, t, r, 560));
+    for (var y = t + 25; y < 440; y += 62) {
+      for (final x in [l + 18, r - 46]) {
+        p.add(6, _box(x, y, x + 28, y + 36));
+      }
+    }
+  }
+  p.ground(7, [-20, 500, 160, 485, 320, 500, 460, 488, 620, 500]);
+  p.add(2, _box(-20, 600, 620, 760));
+  for (var x = 10.0; x < 600; x += 130) {
+    p.add(4, _box(x, 700, x + 75, 716));
+  }
+  p.add(
+    3,
+    _Pen.smooth([
+      50,
+      590,
+      52,
+      520,
+      95,
+      490,
+      165,
+      478,
+      220,
+      400,
+      300,
+      378,
+      385,
+      385,
+      440,
+      470, //
+      530, 492, 558, 540, 552, 598, 450, 608, 300, 610, 120, 608,
+    ]),
+  );
+  p.add(4, _Pen.smooth([200, 478, 240, 420, 290, 403, 292, 480]));
+  p.add(4, _Pen.smooth([315, 480, 314, 402, 372, 408, 412, 478]));
+  p.line([303, 400, 304, 500, 303, 600]);
+  p.add(6, _Pen.smooth([525, 505, 552, 525, 552, 552, 524, 545]));
+  p.add(6, _Pen.smooth([54, 520, 80, 512, 82, 545, 52, 550]));
+  p.add(4, _box(322, 505, 358, 518, 6));
+  for (final x in const [160.0, 445.0]) {
+    p.dot(5, x, 605, 58);
+    p.dot(4, x, 605, 33);
+    p.dot(9, x, 605, 13);
+  }
+}
+
+void _lighthouse(_Pen p) {
+  p.page(1);
+  for (final (x, y, r) in const [
+    (70.0, 70.0, 17.0), (170.0, 180.0, 14.0), (540.0, 60.0, 17.0), //
+    (460.0, 330.0, 15.0), (80.0, 390.0, 16.0), (550.0, 430.0, 14.0),
+  ]) {
+    _star(p, 2, x, y, r);
+  }
+  p.add(2, _Pen.poly([318, 170, 640, 70, 640, 290]));
+  p.add(2, _Pen.poly([282, 170, -40, 100, -40, 290]));
+  p.ground(6, [-20, 560, 150, 550, 320, 560, 480, 550, 620, 560]);
+  p.add(
+    5,
+    _Pen.smooth([
+      90,
+      690,
+      130,
+      600,
+      200,
+      570,
+      300,
+      555,
+      400,
+      568,
+      480,
+      605,
+      530,
+      690,
+      300,
+      730,
+    ]),
+  );
+  p.line([180, 640, 215, 615, 240, 640]);
+  p.line([400, 645, 430, 620, 455, 650]);
+  final tower = _Pen.poly([245, 235, 355, 235, 385, 600, 215, 600]);
+  p.add(3, tower);
+  for (final y in const [235.0, 385.0, 530.0]) {
+    p.add(4, _Pen.cut(tower, _box(100, y, 500, y + 72)));
+  }
+  p.add(8, _box(222, 214, 378, 238, 6));
+  p.add(2, _box(258, 140, 342, 214));
+  p.line([300, 140, 300, 214]);
+  p.add(4, _Pen.smooth([246, 142, 262, 105, 300, 78, 338, 105, 354, 142]));
+  p.dot(8, 300, 72, 9);
+  p.add(
+    8,
+    Path()..addRRect(
+      RRect.fromRectAndCorners(
+        const Rect.fromLTRB(275, 530, 325, 600),
+        topLeft: const Radius.circular(25),
+        topRight: const Radius.circular(25),
+      ),
+    ),
+  );
+  p.add(8, _box(286, 330, 314, 368, 12));
+  p.add(8, _box(286, 470, 314, 508, 12));
+  p.ground(7, [
+    -20, 690, 40, 668, 100, 692, 160, 670, 220, 694, 280, 672, 340, 696, //
+    400, 672, 460, 694, 520, 668, 580, 690, 620, 676,
+  ]);
+  p.ground(6, [
+    -20, 745, 40, 765, 100, 740, 160, 766, 220, 742, 280, 768, 340, 744, //
+    400, 768, 460, 742, 520, 766, 580, 740, 620, 755,
+  ]);
+}
+
+void _dino(_Pen p) {
+  p.page(1);
+  p.dot(4, 500, 100, 50);
+  p.cloud(8, 420, 215, 0.75);
+  // yanardağ
+  p.add(
+    6,
+    _Pen.smooth([
+      95,
+      260,
+      90,
+      200,
+      120,
+      170,
+      150,
+      120,
+      175,
+      175,
+      205,
+      205,
+      200,
+      262,
+    ]),
+  );
+  p.add(5, _Pen.poly([95, 250, 200, 250, 330, 560, -60, 560]));
+  p.add(
+    6,
+    _Pen.smooth([
+      90,
+      252,
+      205,
+      252,
+      222,
+      300,
+      200,
+      340,
+      180,
+      300,
+      155,
+      360,
+      130,
+      300,
+      105,
+      330,
+      80,
+      292,
+    ]),
+  );
+  p.ground(7, [-20, 545, 150, 525, 320, 545, 480, 520, 620, 545]);
+  p.ground(3, [-20, 690, 150, 665, 320, 690, 480, 665, 620, 690]);
+  // sırt dikenleri
+  for (final (x, y, a) in const [
+    (440.0, 330.0, .15), (418.0, 385.0, -.1), (385.0, 440.0, -.5), //
+    (325.0, 462.0, -.25),
+    (262.0, 470.0, .05),
+    (205.0, 500.0, -.4),
+    (150.0, 545.0, -.5),
+  ]) {
+    p.add(
+      4,
+      _Pen._affine(
+        _Pen.poly([-26, 20, 0, -36, 26, 20]),
+        math.cos(a - .3),
+        math.sin(a - .3),
+        -math.sin(a - .3),
+        math.cos(a - .3),
+        x,
+        y,
+      ),
+    );
+  }
+  p.add(
+    7,
+    _Pen.smooth([232, 600, 300, 600, 298, 690, 292, 712, 240, 712, 236, 690]),
+  );
+  p.add(
+    7,
+    _Pen.smooth([380, 600, 440, 600, 440, 690, 434, 712, 385, 712, 380, 690]),
+  );
+  p.add(
+    2,
+    _Pen.smooth([
+      30,
+      640,
+      110,
+      575,
+      200,
+      505,
+      290,
+      465,
+      370,
+      455,
+      420,
+      400,
+      430,
+      320,
+      455,
+      262, //
+      520,
+      245,
+      575,
+      275,
+      580,
+      320,
+      530,
+      340,
+      500,
+      350,
+      498,
+      430,
+      490,
+      540,
+      460,
+      620,
+      360,
+      650,
+      230,
+      645,
+      130,
+      630,
+    ]),
+  );
+  p.add(
+    3,
+    _Pen.smooth([
+      476,
+      400,
+      494,
+      440,
+      486,
+      540,
+      456,
+      612,
+      360,
+      642,
+      262,
+      638,
+      330,
+      600,
+      420,
+      560,
+      462,
+      480,
+    ]),
+  );
+  p.add(
+    2,
+    _Pen.smooth([180, 580, 260, 580, 268, 690, 262, 722, 200, 722, 190, 690]),
+  );
+  p.add(
+    2,
+    _Pen.smooth([330, 590, 405, 590, 402, 690, 396, 722, 338, 722, 334, 690]),
+  );
+  p.dot(8, 512, 283, 17);
+  p.dot(9, 516, 285, 8);
+  p.line([575, 305, 548, 316, 528, 310]);
+  p.dot(7, 235, 540, 19);
+  p.dot(7, 300, 515, 23);
+  p.dot(7, 365, 505, 17);
+  p.dot(7, 445, 400, 14);
+  for (final x in const [212.0, 240.0, 352.0, 380.0]) {
+    p.line([x - 9, 721, x, 706, x + 9, 721]);
   }
 }

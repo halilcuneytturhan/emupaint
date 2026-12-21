@@ -188,6 +188,48 @@ class _ToolPainter extends CustomPainter {
           ..lineTo(23, 15)
           ..cubicTo(25, 15, 26, 17, 26, 19)
           ..lineTo(25, 29);
+      case Tool.liner:
+        canvas.drawLine(const Offset(26, 6), const Offset(14, 18), line);
+        head = Path()
+          ..moveTo(12, 15)
+          ..lineTo(17, 20)
+          ..lineTo(6, 26)
+          ..close();
+      case Tool.dry:
+        canvas.drawLine(const Offset(27, 5), const Offset(19, 13), line);
+        for (final d in const [0.0, 4.0, 8.0]) {
+          canvas.drawLine(Offset(14 + d, 12 + d), Offset(4 + d, 21 + d), line);
+        }
+        head = Path()
+          ..moveTo(14, 11)
+          ..lineTo(21, 18);
+      case Tool.spray:
+        head = Path()
+          ..addRRect(RRect.fromLTRBR(13, 13, 25, 29, const Radius.circular(2)))
+          ..addRect(const Rect.fromLTRB(17, 7, 21, 11));
+        for (final o in const [
+          Offset(11, 8), Offset(6, 5), Offset(6, 11), Offset(2, 8), //
+        ]) {
+          canvas.drawCircle(o, 1.6, fill);
+        }
+      case Tool.eraser:
+        canvas.drawLine(const Offset(12, 29), const Offset(28, 29), line);
+        canvas.drawPath(
+          Path()
+            ..moveTo(18, 5)
+            ..lineTo(28, 15)
+            ..lineTo(16, 27)
+            ..lineTo(10, 27)
+            ..lineTo(4, 21)
+            ..close(),
+          line,
+        );
+        head = Path()
+          ..moveTo(18, 5)
+          ..lineTo(28, 15)
+          ..lineTo(21, 22)
+          ..lineTo(11, 12)
+          ..close();
     }
     canvas.drawPath(head, fill);
     canvas.drawPath(head, line);

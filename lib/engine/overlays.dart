@@ -23,6 +23,82 @@ class LineArtOverlay extends SurfaceOverlay {
   }
 }
 
+/// Adım adım çizim kılavuzu; kaydedilen resimde yer almaz.
+class StepsOverlay extends SurfaceOverlay {
+  StepsOverlay(this.art, this._step);
+  final LineArt art;
+  int _step;
+
+  /// Son adımdan sonrası: kılavuz gizli.
+  int get step => _step;
+  set step(int v) {
+    _step = v;
+    notifyListeners();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size, {required bool export}) {
+    if (export || _step >= art.stepCount) return;
+    canvas.save();
+    canvas.scale(size.width / LineArt.width, size.height / LineArt.height);
+    art.paintStep(canvas, _step);
+    canvas.restore();
+  }
+}
+
+enum GuideKind { none, thirds, grid, perspective }
+
+/// Oranları tutturmak için ızgara ya da tek kaçışlı perspektif çizgileri.
+class GuideOverlay extends SurfaceOverlay {
+  GuideOverlay(this.kind);
+  final GuideKind kind;
+
+  @override
+  void paint(Canvas canvas, Size size, {required bool export}) {
+    if (export || kind == GuideKind.none) return;
+    // açık ve koyu zeminde de seçilsin: koyu çizginin yanında açık çizgi
+    final w = size.shortestSide / 800;
+    for (final (d, color) in [
+      (w, const Color(0x55FFFFFF)),
+      (0.0, const Color(0x66203A5C)),
+    ]) {
+      final p = Paint()
+        ..strokeWidth = w
+        ..color = color;
+      canvas.save();
+      canvas.clipRect(Offset.zero & size);
+      canvas.translate(d, d);
+      switch (kind) {
+        case GuideKind.none:
+          break;
+        case GuideKind.thirds:
+          _cells(canvas, size, p, size.width / 3, size.height / 3);
+        case GuideKind.grid:
+          final c = size.shortestSide / 8;
+          _cells(canvas, size, p, c, c);
+        case GuideKind.perspective:
+          final v = Offset(size.width / 2, size.height * 0.42);
+          canvas.drawLine(Offset(0, v.dy), Offset(size.width, v.dy), p);
+          final len = size.longestSide * 1.5;
+          for (var i = 0; i < 24; i++) {
+            final a = i * math.pi / 12;
+            canvas.drawLine(v, v + Offset(math.cos(a), math.sin(a)) * len, p);
+          }
+      }
+      canvas.restore();
+    }
+  }
+
+  void _cells(Canvas c, Size s, Paint p, double dx, double dy) {
+    for (var x = dx; x < s.width - 1; x += dx) {
+      c.drawLine(Offset(x, 0), Offset(x, s.height), p);
+    }
+    for (var y = dy; y < s.height - 1; y += dy) {
+      c.drawLine(Offset(0, y), Offset(s.width, y), p);
+    }
+  }
+}
+
 /// Mandala: dilimleri gösteren silik kılavuz. Kaydedilen resimde görünmez.
 class MandalaOverlay extends SurfaceOverlay {
   MandalaOverlay(this.surface);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/art_mode.dart';
 import '../data/line_art.dart';
+import '../data/palettes.dart';
 import 'studio_widgets.dart';
 
 /// Galerinin üstündeki mod kartı.
@@ -101,6 +102,10 @@ class _ModeArtPainter extends CustomPainter {
       case ModeKind.numbers:
         _picture(canvas, s, 'balon', colored: true);
         _badges(canvas, s);
+      case ModeKind.steps:
+        _steps(canvas, s);
+      case ModeKind.scratch:
+        _scratch(canvas, s);
       case ModeKind.mandala:
         _mandala(canvas, s);
     }
@@ -114,6 +119,45 @@ class _ModeArtPainter extends CustomPainter {
     c.translate(0, -math.min(h * .07, math.max(0.0, h - s.height)));
     LineArt.byId(id).paintPreview(c, Size(s.width, h), colored: colored);
     c.restore();
+  }
+
+  /// Üç aşamada aynı penguen: biçim, ayrıntı, bitmiş hali.
+  void _steps(Canvas c, Size s) {
+    final art = LineArt.byId('penguen');
+    final w = s.width / 3, h = w * LineArt.height / LineArt.width;
+    for (var i = 0; i < 3; i++) {
+      c.save();
+      c.translate(w * i, (s.height - h) / 2);
+      if (i == 2) {
+        art.paintPreview(c, Size(w, h), colored: true);
+      } else {
+        c.scale(w / LineArt.width);
+        art.paintStep(c, i == 0 ? 1 : 3, weight: 3.5);
+      }
+      c.restore();
+    }
+  }
+
+  void _scratch(Canvas c, Size s) {
+    final page = Offset.zero & s;
+    c.drawRect(page, Paint()..color = const Color(0xFF161418));
+    final o = s.center(Offset.zero);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = s.height * .035
+      ..shader = LinearGradient(colors: ScratchTheme.all.first.colors)
+          .createShader(page);
+    // havai fişek
+    for (final (dx, dy, r, n) in const [
+      (-.2, -.02, .4, 14), (.24, -.12, .28, 12), (.3, .3, .16, 9), //
+    ]) {
+      final m = o + Offset(dx * s.width, dy * s.height);
+      for (var i = 0; i < n; i++) {
+        final d = Offset.fromDirection(2 * math.pi * i / n) * s.height * r;
+        c.drawLine(m + d * .35, m + d * (i.isEven ? 1 : .75), p);
+      }
+    }
   }
 
   void _strokes(Canvas c, Size s) {

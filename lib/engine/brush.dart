@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'paint_surface.dart';
 
-enum Tool { round, flat, knife, finger }
+enum Tool { round, flat, knife, liner, dry, spray, finger, eraser }
 
 /// Fırçanın durumu: üstündeki renk, boya miktarı ve kıl dokusu.
 class Brush {
@@ -86,7 +86,7 @@ class Stroke {
     final dl = math.sqrt(_dx * _dx + _dy * _dy);
     _dx /= dl;
     _dy /= dl;
-    final step = math.max(1.0, r * 0.18);
+    final step = math.max(1.0, r * (brush.tool == Tool.liner ? 0.06 : 0.18));
     var t = step - _rem;
     while (t <= dist) {
       _dab(_lx + mx * t / dist, _ly + my * t / dist);

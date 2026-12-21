@@ -82,7 +82,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
           format: CanvasFormat.mandala,
           mode: const ArtMode.mandala(),
         );
-      case ModeKind.coloring || ModeKind.numbers:
+      case ModeKind.scratch:
+        await _open(mode: const ArtMode.scratch());
+      case ModeKind.coloring || ModeKind.numbers || ModeKind.steps:
         final mode = await Navigator.of(context).push<ArtMode>(
           MaterialPageRoute(builder: (_) => PicturePickerScreen(kind: kind)),
         );
@@ -328,13 +330,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
     ),
   );
 
-  /// Resim yapma modları: telefonda 2×2, geniş ekranda yan yana.
+  /// Resim yapma modları: telefonda 2'li, tablette 3'lü, genişte tek sıra.
   Widget _modes() {
     const items = [
       (ModeKind.free, 'Serbest Resim', 'Boş tuval, palet, fırça'),
       (ModeKind.coloring, 'Boyama Kitabı', 'Hazır çizimleri boya'),
       (ModeKind.numbers, 'Sayılarla Boya', 'Numarayı takip et'),
+      (ModeKind.steps, 'Adım Adım Çiz', 'Çizmeyi öğren'),
       (ModeKind.mandala, 'Mandala', 'Simetrik desenler çiz'),
+      (ModeKind.scratch, 'Kazıma', 'Siyahı kazı, renk çıksın'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -346,10 +350,16 @@ class _GalleryScreenState extends State<GalleryScreen> {
             primary: false,
             physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            crossAxisCount: c.maxWidth >= 640 ? 4 : 2,
+            crossAxisCount: c.maxWidth >= 840
+                ? 6
+                : c.maxWidth >= 560
+                ? 3
+                : 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 1.12,
+            childAspectRatio: c.maxWidth >= 840 && c.maxWidth < 1000
+                ? 0.95
+                : 1.12,
             children: [
               for (final (kind, title, text) in items)
                 ModeCard(

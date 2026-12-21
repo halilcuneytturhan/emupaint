@@ -207,6 +207,10 @@ class DemoStore extends ArtworkStore {
   }
 
   @override
+  Future<Map<String, String>> loadOptions(String id) async => {};
+  @override
+  Future<void> saveOptions(String id, Map<String, String> o) async {}
+  @override
   Future<void> save(String id, PaintSurface s) async {}
   @override
   Future<void> savePalette(String id, PaintSurface p) async {}
