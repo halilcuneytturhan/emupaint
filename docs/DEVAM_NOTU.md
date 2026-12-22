@@ -1,6 +1,6 @@
 # EmuPaint — Devam Notu
 
-Son güncelleme: 21 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş olarak** okumalı.
+Son güncelleme: 22 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş olarak** okumalı.
 
 ## 0. Kısaca durum
 
@@ -9,7 +9,7 @@ Son güncelleme: 21 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 - Yayın şekli **Manual release**: onay gelince kullanıcı "Release This Version"a basacak.
 - **Google Play'e şimdilik başvurulmayacak** (kullanıcı kararı).
 
-- **21 Aralık: `main`'e yeni modlar ve açılış animasyonu eklendi (1.1 içeriği).** 1.0 build'inde bunlar **yok**. `pubspec` sürümü 1.1.0 yapıldı. Göndermeden önce TestFlight'ta gerçek cihazda denenmeli; ekran görüntüleri henüz yenilenmedi.
+- **21 Aralık: `main`'e yeni modlar ve açılış animasyonu eklendi (1.1 içeriği).** 1.0 build'inde bunlar **yok**. `pubspec` sürümü 1.1.0 yapıldı. Göndermeden önce TestFlight'ta gerçek cihazda denenmeli. Yeni mağaza görselleri `store_assets/appstore_1.1/` içinde (tr ve en).
 
 ## 1. Sıradaki adım
 
@@ -84,6 +84,9 @@ Son güncelleme: 21 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 - **21 Aralık, 2. tur:** Adım Adım Çiz ve Kazıma modları, 8 yeni çizim (toplam 16), 8 boya takımı + özel renk, 4 yeni alet (mürekkep ucu, kuru fırça, sprey, silgi), çizim yardımcıları (`lib/widgets/studio_sheets.dart`). Boya takımı ve tuval rengi resmin yanındaki `.opts` dosyasında saklanır. Testler: `test/pro_tools_test.dart`.
 - **21 Aralık, 3. tur:** Boya kovası (`PaintSurface.fill`; boyama kitabında bölgeyi, diğer modlarda aynı renkteki bitişik alanı doldurur; sayılarla boyamada bilerek yok) ve şekil aracı (`DrawShape`, çizim yardımcılarında). Palette ince uç / kuru / sprey / kova yuvarlak fırça gibi karıştırır (`toolFor`).
 - **22 Aralık, bez ve su:** Bezle silinen fırça paletten renk alamıyordu (1.0'da da var), düzeltildi. Su boyayı artık gerçekten saydamlaştırır (`_wash`, `_thin`); üst üste sürünce koyulaşır, kullandıkça kurur. Palette renge dokunmak onu fırçaya alır. Odak modunda bez ve su düğmesi var. Testler: `test/wipe_test.dart`.
+- **22 Aralık, kayıt güvenliği:** Kayıt sürerken çizilen vuruş "kaydedildi" sayılıp kaybolabiliyordu, düzeltildi. Dosyalar önce `.tmp`'ye yazılıp yerine taşınır, yarım dosya kalmaz (`lib/data/artwork_store.dart`).
+- **22 Aralık, yapılışını izle:** Her vuruştan sonra küçük bir kare saklanır (`lib/data/film.dart`, resmin yanında `.film`, en çok 120 kare). `lib/screens/replay_screen.dart` oynatır ve GIF olarak paylaşır. Ahşap çerçeve: `lib/engine/framed.dart`. Eski resimlerde film, bir sonraki vuruştan başlar. Testler: `test/film_test.dart`.
+- **22 Aralık, İngilizce:** Telefon Türkçeyse Türkçe, değilse İngilizce. Metinler kodda Türkçe yazılır, sonuna `.tr` eklenir, İngilizcesi `lib/data/lang.dart` tablosuna girer. Eksik kalırsa `test/lang_test.dart` yakalar. İzin metinleri: `ios/Runner/{tr,en}.lproj`.
 - **21 Aralık, splash:** `lib/screens/intro_screen.dart`, EmuAstro `intro.dart` ile aynı akış (1,5 sn). Native açılış ekranı artık düz `#22100A` (logo iki kez görünmesin diye).
 - **Cihazda denenmedi:** mandalada (özellikle 12 dilim + ayna) çizim akıcılığına TestFlight'ta bakılmalı.
 

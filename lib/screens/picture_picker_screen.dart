@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/art_mode.dart';
 import '../data/line_art.dart';
 import '../widgets/studio_widgets.dart';
+import '../data/lang.dart';
 
 /// Boyama kitabı, sayılarla boyama ve adım adım çizim için resim seçimi.
 class PicturePickerScreen extends StatelessWidget {
@@ -40,9 +41,10 @@ class PicturePickerScreen extends StatelessWidget {
                 child: Text(
                   numbers
                       ? 'Bir çizim seç, her bölgeyi kendi numarasının rengiyle doldur.'
+                            .tr
                       : kind == ModeKind.steps
-                      ? 'Bir resim seç, kılavuzu izleyerek kendin çiz.'
-                      : 'Bir çizim seç, istediğin renklerle boya.',
+                      ? 'Bir resim seç, kılavuzu izleyerek kendin çiz.'.tr
+                      : 'Bir çizim seç, istediğin renklerle boya.'.tr,
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xFFBFA98C)),
                 ),
@@ -77,7 +79,7 @@ class PicturePickerScreen extends StatelessWidget {
   Widget _tile(BuildContext context, LineArt art, bool numbers) {
     return Semantics(
       button: true,
-      label: art.name,
+      label: art.name.tr,
       excludeSemantics: true,
       child: GestureDetector(
         onTap: () => Navigator.pop(context, _mode(art.id)),
@@ -110,7 +112,7 @@ class PicturePickerScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              art.name,
+              art.name.tr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -119,9 +121,9 @@ class PicturePickerScreen extends StatelessWidget {
               ),
             ),
             Text(switch (kind) {
-              ModeKind.numbers => '${art.colors.length} renk',
-              ModeKind.steps => '${art.stepCount} adım',
-              _ => '${art.shapes.length} bölge',
+              ModeKind.numbers => '{} renk'.trWith(art.colors.length),
+              ModeKind.steps => '{} adım'.trWith(art.stepCount),
+              _ => '{} bölge'.trWith(art.shapes.length),
             }, style: const TextStyle(color: Color(0xFFBFA98C), fontSize: 12)),
           ],
         ),

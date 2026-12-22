@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'studio_widgets.dart';
+import '../data/lang.dart';
 
 /// Tanıtım adımı: ekranda vurgulanacak bölüm ve açıklaması.
 class CoachStep {
@@ -161,7 +162,7 @@ class _CoachMarksState extends State<CoachMarks> {
                   TextButton(
                     onPressed: widget.onDone,
                     child: Text(
-                      'Atla',
+                      'Atla'.tr,
                       style: TextStyle(
                         color: Wood.cream.withValues(alpha: 0.7),
                       ),
@@ -174,7 +175,7 @@ class _CoachMarksState extends State<CoachMarks> {
                     backgroundColor: Wood.accent,
                     foregroundColor: Wood.dark,
                   ),
-                  child: Text(last ? 'Resme başla' : 'İleri'),
+                  child: Text(last ? 'Resme başla'.tr : 'İleri'.tr),
                 ),
               ],
             ),

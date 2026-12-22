@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../engine/paint_surface.dart';
 import 'art_mode.dart';
+import 'film.dart';
 
 /// Tuval şekli ve çözünürlüğü.
 class CanvasFormat {
@@ -120,9 +121,14 @@ class ArtworkStore extends ChangeNotifier {
   /// Paleti resimle birlikte saklar (kaldığın karışımlar kaybolmasın).
   Future<void> savePalette(String id, PaintSurface p) async {
     final d = await dir;
-    final data = await compute(PaintSurface.encode, p.snapshot());
-    await File('${d.path}/$id.palette').writeAsBytes(data, flush: true);
-    p.dirty = false;
+    p.dirty = false; // kayıt sürerken değişirse yeniden kaydedilsin
+    try {
+      final data = await compute(PaintSurface.encode, p.snapshot());
+      await _write('${d.path}/$id.palette', data);
+    } catch (_) {
+      p.dirty = true;
+      rethrow;
+    }
   }
 
   /// Kayıtlı paleti, boyutu aynıysa geri yükler.
@@ -138,13 +144,39 @@ class ArtworkStore extends ChangeNotifier {
 
   Future<void> save(String id, PaintSurface s) async {
     final d = await dir;
-    final png = await s.toPng();
-    final data = await compute(PaintSurface.encode, s.snapshot());
-    await File('${d.path}/$id.paint').writeAsBytes(data, flush: true);
-    await File('${d.path}/$id.size').writeAsString('${s.w}x${s.h}');
-    await File('${d.path}/$id.png').writeAsBytes(png, flush: true);
+    // Önce temiz say: kayıt sürerken gelen vuruş yeniden kaydedilsin.
     s.dirty = false;
+    try {
+      final data = await compute(PaintSurface.encode, s.snapshot());
+      final png = await s.toPng();
+      await File('${d.path}/$id.size').writeAsString('${s.w}x${s.h}');
+      await _write('${d.path}/$id.paint', data);
+      await _write('${d.path}/$id.png', png);
+    } catch (_) {
+      s.dirty = true;
+      rethrow;
+    }
     notifyListeners();
+  }
+
+  /// Önce yan dosyaya yazar, sonra yerine koyar: yazarken uygulama kapanırsa
+  /// eski kayıt sağlam kalır.
+  static Future<void> _write(String path, Uint8List bytes) async {
+    final tmp = File('$path.tmp');
+    await tmp.writeAsBytes(bytes, flush: true);
+    await tmp.rename(path);
+  }
+
+  /// Yapılış filmi.
+  Future<void> loadFilm(String id, Film film) async {
+    final f = File('${(await dir).path}/$id.film');
+    if (f.existsSync()) film.decode(await f.readAsBytes());
+  }
+
+  Future<void> saveFilm(String id, Film film) async {
+    await film.settle();
+    film.dirty = false;
+    await _write('${(await dir).path}/$id.film', film.encode());
   }
 
   Future<bool> load(String id, PaintSurface s) async {
@@ -160,7 +192,15 @@ class ArtworkStore extends ChangeNotifier {
 
   Future<void> delete(String id) async {
     final d = await dir;
-    for (final ext in ['paint', 'png', 'palette', 'size', 'mode', 'opts']) {
+    for (final ext in [
+      'paint',
+      'png',
+      'palette',
+      'size',
+      'mode',
+      'opts',
+      'film',
+    ]) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.delete();
     }
@@ -170,7 +210,15 @@ class ArtworkStore extends ChangeNotifier {
   Future<String> duplicate(String id) async {
     final d = await dir;
     final nid = newId();
-    for (final ext in ['paint', 'png', 'palette', 'size', 'mode', 'opts']) {
+    for (final ext in [
+      'paint',
+      'png',
+      'palette',
+      'size',
+      'mode',
+      'opts',
+      'film',
+    ]) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.copy('${d.path}/$nid.$ext');
     }

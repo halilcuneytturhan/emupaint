@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:emupaint/data/artwork_store.dart';
+import 'package:emupaint/data/film.dart';
 import 'package:emupaint/engine/brush.dart';
 import 'package:emupaint/engine/paint_surface.dart';
 import 'package:emupaint/main.dart';
@@ -210,6 +211,10 @@ class DemoStore extends ArtworkStore {
   Future<Map<String, String>> loadOptions(String id) async => {};
   @override
   Future<void> saveOptions(String id, Map<String, String> o) async {}
+  @override
+  Future<void> loadFilm(String id, Film film) async {}
+  @override
+  Future<void> saveFilm(String id, Film film) async {}
   @override
   Future<void> save(String id, PaintSurface s) async {}
   @override

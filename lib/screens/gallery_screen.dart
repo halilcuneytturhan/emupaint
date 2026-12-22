@@ -7,6 +7,7 @@ import '../widgets/mode_widgets.dart';
 import '../widgets/studio_widgets.dart';
 import 'picture_picker_screen.dart';
 import 'studio_screen.dart';
+import '../data/lang.dart';
 
 /// Ana ekran: kaydedilmiş resimler.
 class GalleryScreen extends StatefulWidget {
@@ -52,7 +53,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Tuval seç',
+                'Tuval seç'.tr,
                 style: Theme.of(c).textTheme.titleMedium?.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
@@ -188,7 +189,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.copy_rounded),
-              title: const Text('Kopyasını oluştur'),
+              title: Text('Kopyasını oluştur'.tr),
               onTap: () => Navigator.pop(c, 'dup'),
             ),
             ListTile(
@@ -196,10 +197,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 Icons.delete_outline_rounded,
                 color: Color(0xFFFF8A80),
               ),
-              title: const Text(
-                'Sil',
-                style: TextStyle(color: Color(0xFFFF8A80)),
-              ),
+              title: Text('Sil'.tr, style: TextStyle(color: Color(0xFFFF8A80))),
               onTap: () => Navigator.pop(c, 'del'),
             ),
             const SizedBox(height: 8),
@@ -214,16 +212,16 @@ class _GalleryScreenState extends State<GalleryScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Resmi sil'),
-          content: const Text('Bu resim kalıcı olarak silinecek.'),
+          title: Text('Resmi sil'.tr),
+          content: Text('Bu resim kalıcı olarak silinecek.'.tr),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Vazgeç'),
+              child: Text('Vazgeç'.tr),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Sil'),
+              child: Text('Sil'.tr),
             ),
           ],
         ),
@@ -243,8 +241,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
               backgroundColor: Wood.accent,
               foregroundColor: Wood.dark,
               icon: const Icon(Icons.brush_rounded),
-              label: const Text(
-                'Yeni resim',
+              label: Text(
+                'Yeni resim'.tr,
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -274,7 +272,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
             ),
           ),
           SliverToBoxAdapter(child: _modes()),
-          SliverToBoxAdapter(child: _heading('Resimlerim')),
+          SliverToBoxAdapter(child: _heading('Resimlerim'.tr)),
           FutureBuilder<List<Artwork>>(
             future: _items,
             builder: (context, snap) {
@@ -343,7 +341,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('Ne yapmak istersin?'),
+        _heading('Ne yapmak istersin?'.tr),
         LayoutBuilder(
           builder: (context, c) => GridView.count(
             shrinkWrap: true,
@@ -364,8 +362,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
               for (final (kind, title, text) in items)
                 ModeCard(
                   kind: kind,
-                  title: title,
-                  text: text,
+                  title: title.tr,
+                  text: text.tr,
                   onTap: () => _startMode(kind),
                 ),
             ],
@@ -396,8 +394,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          const Text(
-            'Tuvalin seni bekliyor',
+          Text(
+            'Tuvalin seni bekliyor'.tr,
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
@@ -405,8 +403,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Yukarıdan bir mod seç; resimlerin burada birikecek.',
+          Text(
+            'Yukarıdan bir mod seç; resimlerin burada birikecek.'.tr,
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFFBFA98C)),
           ),

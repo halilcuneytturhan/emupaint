@@ -1,3 +1,5 @@
+import 'lang.dart';
+
 /// Resim yapma biçimi.
 enum ModeKind { free, coloring, numbers, steps, mandala, scratch }
 
@@ -33,12 +35,12 @@ class ArtMode {
   static const foldChoices = [4, 6, 8, 12];
 
   String get title => switch (kind) {
-    ModeKind.free => 'Serbest Resim',
-    ModeKind.coloring => 'Boyama Kitabı',
-    ModeKind.numbers => 'Sayılarla Boya',
-    ModeKind.steps => 'Adım Adım Çiz',
-    ModeKind.mandala => 'Mandala',
-    ModeKind.scratch => 'Kazıma',
+    ModeKind.free => 'Serbest Resim'.tr,
+    ModeKind.coloring => 'Boyama Kitabı'.tr,
+    ModeKind.numbers => 'Sayılarla Boya'.tr,
+    ModeKind.steps => 'Adım Adım Çiz'.tr,
+    ModeKind.mandala => 'Mandala'.tr,
+    ModeKind.scratch => 'Kazıma'.tr,
   };
 
   String encode() => switch (kind) {

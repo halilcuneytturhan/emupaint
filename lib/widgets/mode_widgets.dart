@@ -6,6 +6,7 @@ import '../data/art_mode.dart';
 import '../data/line_art.dart';
 import '../data/palettes.dart';
 import 'studio_widgets.dart';
+import '../data/lang.dart';
 
 /// Galerinin üstündeki mod kartı.
 class ModeCard extends StatelessWidget {
@@ -289,7 +290,8 @@ class NumberSwatch extends StatelessWidget {
       button: true,
       selected: selected,
       label:
-          '$number numaralı renk, ${done ? 'bitti' : 'yüzde ${(progress * 100).round()}'}',
+          '${'{} numaralı renk'.trWith(number)}, '
+          '${done ? 'tamamlandı'.tr : 'yüzde {}'.trWith((progress * 100).round())}',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

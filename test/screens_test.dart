@@ -1,5 +1,6 @@
 import 'package:emupaint/data/art_mode.dart';
 import 'package:emupaint/data/artwork_store.dart';
+import 'package:emupaint/data/film.dart';
 import 'package:emupaint/engine/paint_surface.dart';
 import 'package:emupaint/main.dart';
 import 'package:emupaint/screens/gallery_screen.dart';
@@ -18,6 +19,10 @@ class EmptyStore extends ArtworkStore {
   Future<List<Artwork>> list() async => [];
   @override
   Future<void> saveOptions(String id, Map<String, String> o) async {}
+  @override
+  Future<void> loadFilm(String id, Film film) async {}
+  @override
+  Future<void> saveFilm(String id, Film film) async {}
   @override
   Future<void> save(String id, PaintSurface s) async {}
   @override

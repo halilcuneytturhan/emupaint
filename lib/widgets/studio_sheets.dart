@@ -4,13 +4,14 @@ import '../data/palettes.dart';
 import '../engine/overlays.dart';
 import 'studio_widgets.dart';
 import 'surface_view.dart';
+import '../data/lang.dart';
 
 const _sheetColor = Color(0xFF3A1D0F);
 
 Widget _title(String s) => Padding(
   padding: const EdgeInsets.only(top: 14, bottom: 10),
   child: Text(
-    s,
+    s.tr,
     style: const TextStyle(
       color: Wood.cream,
       fontSize: 15,
@@ -44,8 +45,8 @@ Future<Object?> showTubeSets(
   (c) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text(
-        'Boya takımı',
+      Text(
+        'Boya takımı'.tr,
         style: TextStyle(
           color: Colors.white,
           fontSize: 18,
@@ -59,7 +60,7 @@ Future<Object?> showTubeSets(
           child: Semantics(
             button: true,
             selected: s.id == current.id,
-            label: '${s.name} boya takımı',
+            label: '{} boya takımı'.trWith(s.name.tr),
             excludeSemantics: true,
             child: Material(
               color: s.id == current.id
@@ -81,7 +82,7 @@ Future<Object?> showTubeSets(
                       SizedBox(
                         width: 92,
                         child: Text(
-                          s.name,
+                          s.name.tr,
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w600,
@@ -114,7 +115,7 @@ Future<Object?> showTubeSets(
         child: OutlinedButton.icon(
           onPressed: () => Navigator.pop(c, true),
           icon: const Icon(Icons.colorize_rounded),
-          label: const Text('Özel renk seç'),
+          label: Text('Özel renk seç'.tr),
         ),
       ),
     ],
@@ -155,7 +156,7 @@ class _ColorPickerState extends State<_ColorPicker> {
                     .withValue(1 - (p.dy / box.maxHeight).clamp(0, 1));
               });
               return Semantics(
-                label: 'Doygunluk ve parlaklık',
+                label: 'Doygunluk ve parlaklık'.tr,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapDown: (d) => at(d.localPosition),
@@ -198,7 +199,7 @@ class _ColorPickerState extends State<_ColorPicker> {
                 child: Slider(
                   max: 359,
                   value: _c.hue.clamp(0, 359),
-                  semanticFormatterCallback: (v) => 'Ton ${v.round()}',
+                  semanticFormatterCallback: (v) => 'Ton {}'.trWith(v.round()),
                   onChanged: (v) => setState(() => _c = _c.withHue(v)),
                 ),
               ),
@@ -228,7 +229,7 @@ class _ColorPickerState extends State<_ColorPicker> {
             const Spacer(),
             FilledButton(
               onPressed: () => Navigator.pop(context, color),
-              child: const Text('Fırçaya al'),
+              child: Text('Fırçaya al'.tr),
             ),
           ],
         ),
@@ -312,7 +313,7 @@ Future<void> showDrawAids(
             children: [
               for (final (v, name) in items)
                 ChoiceChip(
-                  label: Text(name),
+                  label: Text(name.tr),
                   selected: v == value,
                   showCheckmark: false,
                   onSelected: (_) => change(() => on(v)),
@@ -323,9 +324,9 @@ Future<void> showDrawAids(
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Çizim yardımcıları',
-            style: TextStyle(
+          Text(
+            'Çizim yardımcıları'.tr,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -368,7 +369,7 @@ Future<void> showDrawAids(
             ),
           ],
           if (picked != null) ...[
-            _title('Tuval rengi: ${picked!.name}'),
+            _title('Tuval rengi: {}'.trWith(picked!.name.tr)),
             Wrap(
               spacing: 12,
               runSpacing: 10,
@@ -377,7 +378,7 @@ Future<void> showDrawAids(
                   Semantics(
                     button: true,
                     selected: g.id == picked!.id,
-                    label: '${g.name} tuval',
+                    label: '{} tuval'.trWith(g.name.tr),
                     child: GestureDetector(
                       onTap: () {
                         set(() => picked = g);

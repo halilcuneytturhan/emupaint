@@ -120,6 +120,9 @@ Bundle ID, fiyat ve gizlilik cevapları değişmedi; yeni izin yok.
 ```
 Atölye büyüdü!
 
+• Yapılışını izle: resmin ilk fırça darbesinden son haline oynasın, hareketli resim olarak paylaş
+• Ahşap çerçeve: kaydederken resmini çerçevele
+• İngilizce dil desteği
 • Boyama Kitabı: 16 çizim, çizginin dışına taşmadan boya
 • Sayılarla Boya: numarayı seç, resim ortaya çıksın
 • Adım Adım Çiz: kılavuzu izleyerek çizmeyi öğren
@@ -129,6 +132,7 @@ Atölye büyüdü!
 • Yeni aletler: mürekkep ucu, kuru fırça, sprey, boya kovası, silgi
 • Düz çizgi, dikdörtgen ve daire; çizgi sabitleyici, ızgara ve perspektif kılavuzu, ayna, tuval rengi
 • Su ve bez yenilendi: sulu boya artık saydam, temiz fırça paletten hemen renk alıyor
+• Otomatik kayıt daha güvenli
 ```
 
 ### Açıklamada değişecek "ARAÇLAR" bölümü
@@ -137,6 +141,7 @@ ALTI MOD
 • Serbest Resim, Boyama Kitabı, Sayılarla Boya
 • Adım Adım Çiz, Mandala, Kazıma
 • 16 hazır çizim
+• Yapılışını izle ve hareketli resim olarak paylaş, ahşap çerçeve ekle
 
 ARAÇLAR
 • 8 boya takımı ve özel renk seçici
@@ -151,5 +156,62 @@ ARAÇLAR
 ### İnceleme notunda 3. maddenin yenisi (İngilizce)
 ```
 3) HOW TO REVIEW
-No login or account. The home screen shows six modes; tap any card to start. "Serbest Resim" is free painting: tap a paint tube to load the brush, mix on the wooden palette, paint on the canvas. "Boyama Kitabı" (coloring book), "Sayılarla Boya" (paint by numbers) and "Adım Adım Çiz" (learn to draw) first ask you to pick a picture. "Mandala" repeats strokes symmetrically. "Kazıma" is scratch art: drag to reveal colors. The compass button at the top opens drawing aids (shapes, line smoothing, guides). The "..." button saves to Photos or opens the share sheet. Paintings are saved automatically on the home screen. All drawings in the app are our own.
+No login or account. The home screen shows six modes; tap any card to start. "Free Painting" is free painting: tap a paint tube to load the brush, mix on the wooden palette, paint on the canvas. "Coloring Book", "Paint by Numbers" and "Step by Step" first ask you to pick a picture. "Mandala" repeats strokes symmetrically. "Scratch Art": drag to reveal colors. The compass button at the top opens drawing aids (shapes, line smoothing, guides). The "..." button saves to Photos or opens the share sheet. The "..." menu also plays back how the painting was made and can share it as an animated image. The app is in Turkish on Turkish devices and in English on all others. Paintings are saved automatically on the home screen. All drawings in the app are our own.
+```
+
+### Mağaza görselleri
+`store_assets/appstore_1.1/tr` ve `en` klasörlerinde, sırası dosya adındaki gibi:
+`iphone_1..8` (1179×2556) ve `ipad_1..8` (2064×2752). RGB, saydamlık yok.
+Yeniden üretmek için `tool/store_panels.py` dosyasının başına bak.
+
+### İngilizce mağaza sayfası (App Store Connect > sağ üst dil menüsü > English (U.S.))
+Uygulama artık İngilizce de açıldığı için İngilizce sayfa eklenebilir. Ad: `EmuPaint`
+
+Subtitle (en çok 30 karakter):
+```
+Oil painting & coloring book
+```
+Keywords (en çok 100 karakter):
+```
+draw,paint,oil,canvas,palette,brush,mandala,scratch,numbers,color,mixing,art,sketch,kids,relax
+```
+What's New:
+```
+The studio has grown!
+
+• Coloring Book, Paint by Numbers and Step by Step with 16 drawings
+• Mandala and Scratch Art
+• Watch your painting come alive from the first stroke and share it as an animated image
+• Add a wooden frame when saving
+• 8 paint sets and a custom color picker
+• New tools: ink liner, dry brush, spray, paint bucket, eraser, shapes and drawing guides
+• Better water and cloth
+• English language support
+```
+Description:
+```
+EmuPaint is an oil painting studio in your pocket. Colors mix on the wooden palette the way real paint does: blue and yellow make green, not gray. Thick strokes catch the light, the brush runs out of paint, water makes it thinner.
+
+SIX WAYS TO PAINT
+• Free Painting: canvas, palette, brush
+• Coloring Book: paint without leaving the lines
+• Paint by Numbers: follow the numbers and finish the picture
+• Step by Step: learn to draw with a guide
+• Mandala: symmetric patterns
+• Scratch Art: scratch the black to reveal the color
+
+TOOLS
+• Round, flat and dry brushes, palette knife, ink liner, spray, paint bucket, finger, eraser
+• 8 paint sets and a custom color picker
+• Straight line, rectangle, circle and line smoothing
+• Grid and perspective guides, mirror, canvas colors
+• Undo and redo, pinch to zoom, stylus pressure
+
+KEEP AND SHARE
+• Watch how your painting was made and share it as an animated image
+• Add a wooden frame
+• Save to Photos
+• Your paintings are saved automatically
+
+No account needed. Works offline.
 ```

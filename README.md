@@ -13,6 +13,8 @@ iOS ve Android için Flutter ile yazılmış, ahşap atölye temalı resim uygul
 - Ahşap palette gerçekçi renk karıştırma (mavi + sarı = yeşil)
 - Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, mürekkep ucu, kuru fırça, sprey, boya kovası, parmak, silgi
 - Su kavanozu: fırçayı batırınca boya incelir, saydamlaşır ve daha kolay karışır
+- Yapılışını izle: resmin baştan sona oynar, hareketli resim olarak paylaşılır; kaydederken ahşap çerçeve
+- Türkçe ve İngilizce
 - Fırça boyutu (seçerken tuvalde önizleme), bezle fırça temizleme, kalem basıncı desteği
 - İlk girişte 5 adımlık tanıtım (menüdeki "Nasıl kullanılır?" ile tekrar açılır)
 - Renk damlalığı: tuvalde ya da palette basılı tutunca o renk fırçaya alınır
@@ -45,6 +47,7 @@ Simge koddan üretilir: `flutter test tool/make_icon_test.dart` ve ardından
 - `lib/widgets/` – tuval görünümü, tüpler, bez, simgeler
 
 ## Mağaza ekran görüntüleri
+Başlıklı 1.1 görselleri: `tool/store_panels_test.dart` + `tool/store_panels.py` → `store_assets/appstore_1.1/`  
 `flutter test tool/store_screenshots_test.dart` → `store_assets/screenshots/`
 
 ## Yazı tipi

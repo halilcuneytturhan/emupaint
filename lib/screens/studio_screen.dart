@@ -12,17 +12,21 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/art_mode.dart';
 import '../data/artwork_store.dart';
+import '../data/film.dart';
 import '../data/line_art.dart';
 import '../data/palettes.dart';
 import '../engine/brush.dart';
 import '../engine/overlays.dart';
+import '../engine/framed.dart';
 import '../engine/paint_surface.dart';
 import '../engine/region_map.dart';
+import 'replay_screen.dart';
 import '../widgets/coach_marks.dart';
 import '../widgets/mode_widgets.dart';
 import '../widgets/studio_sheets.dart';
 import '../widgets/studio_widgets.dart';
 import '../widgets/surface_view.dart';
+import '../data/lang.dart';
 
 class StudioScreen extends StatefulWidget {
   const StudioScreen({
@@ -65,7 +69,8 @@ class _StudioScreenState extends State<StudioScreen>
   PaintSurface? palette;
   late final String id = widget.artworkId ?? widget.store.newId();
   bool _loading = true;
-  bool _saving = false;
+  bool _saving = false, _saveAgain = false;
+  final _film = Film();
   bool _canvasSaved = false;
   bool _sizing = false;
   static const _cleanWater = Color(0xFFBFE3F2);
@@ -150,6 +155,7 @@ class _StudioScreenState extends State<StudioScreen>
         canvasSurface.setGround(absorbanceOf(_ground.color));
       }
       await widget.store.load(id, canvasSurface);
+      await widget.store.loadFilm(id, _film);
     }
     if (!mounted) return;
     _setupMode();
@@ -221,22 +227,24 @@ class _StudioScreenState extends State<StudioScreen>
           color: Wood.accent,
           size: 44,
         ),
-        title: const Text('Tamamladın!'),
+        title: Text('Tamamladın!'.tr),
         content: Text(
-          '${_numbers!.art.name} bitti. Resmin galeride seni bekliyor.',
+          '{} bitti. Resmin galeride seni bekliyor.'.trWith(
+            _numbers!.art.name.tr,
+          ),
           textAlign: TextAlign.center,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Kapat'),
+            child: Text('Kapat'.tr),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(c);
               _exportSheet();
             },
-            child: const Text('Kaydet / paylaş'),
+            child: Text('Kaydet / paylaş'.tr),
           ),
         ],
       ),
@@ -351,23 +359,33 @@ class _StudioScreenState extends State<StudioScreen>
 
   Future<void> _saveNow() async {
     _autosave?.cancel();
-    final p = palette;
-    final paletteDirty = p != null && p.dirty;
-    if ((!canvasSurface.dirty && !paletteDirty) || _saving) return;
+    if (_saving) {
+      _saveAgain = true; // süren kayıt bitince bir daha bak
+      return;
+    }
     _saving = true;
     try {
-      // boş resim galeriye düşmesin: tuvale hiç dokunulmadıysa kaydetme
-      if (canvasSurface.dirty || widget.artworkId != null || _canvasSaved) {
-        if (_mode.kind != ModeKind.free) {
-          await widget.store.saveMode(id, _mode);
-        }
-        await widget.store.saveOptions(id, _options);
-        await widget.store.save(id, canvasSurface);
-        _canvasSaved = true;
-      }
-      if (p != null && p.dirty) await widget.store.savePalette(id, p);
+      do {
+        _saveAgain = false;
+        await _saveOnce();
+      } while (_saveAgain);
     } finally {
       _saving = false;
+    }
+  }
+
+  Future<void> _saveOnce() async {
+    final p = palette;
+    if (canvasSurface.dirty) {
+      if (_mode.kind != ModeKind.free) await widget.store.saveMode(id, _mode);
+      await widget.store.saveOptions(id, _options);
+      await widget.store.save(id, canvasSurface);
+      _canvasSaved = true;
+      if (_film.dirty) await widget.store.saveFilm(id, _film);
+    }
+    // boş resim galeriye düşmesin: tuvale hiç dokunulmadıysa kaydetme
+    if (p != null && p.dirty && _stored) {
+      await widget.store.savePalette(id, p);
     }
   }
 
@@ -417,7 +435,7 @@ class _StudioScreenState extends State<StudioScreen>
   void _warnIfClean() {
     if (_noPalette || brush.load >= 0.03) return;
     if (brush.tool == Tool.finger || brush.tool == Tool.eraser) return;
-    _say('Fırçan temiz. Önce bir renk al.');
+    _say('Fırçan temiz. Önce bir renk al.'.tr);
   }
 
   /// Renk seçen kişi boyamak istiyor: silgi ya da parmak seçiliyse fırçaya dön.
@@ -438,8 +456,8 @@ class _StudioScreenState extends State<StudioScreen>
     setState(() => _dips++);
     _say(
       brush.load > 0.05
-          ? 'Boya inceldi: saydam sürülür'
-          : 'Fırça ıslak. Şimdi renk al ya da boyayı yay.',
+          ? 'Boya inceldi: saydam sürülür'.tr
+          : 'Fırça ıslak. Şimdi renk al ya da boyayı yay.'.tr,
     );
   }
 
@@ -485,7 +503,7 @@ class _StudioScreenState extends State<StudioScreen>
   void _wipe() {
     brush.wipe();
     HapticFeedback.lightImpact();
-    _say('Fırça temiz ve kuru');
+    _say('Fırça temiz ve kuru'.tr);
     setState(() {
       _ragAnim = !_ragAnim;
       _lastTube = null;
@@ -501,7 +519,7 @@ class _StudioScreenState extends State<StudioScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Vazgeç'),
+            child: Text('Vazgeç'.tr),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
@@ -515,9 +533,9 @@ class _StudioScreenState extends State<StudioScreen>
 
   Future<void> _clearCanvas() async {
     if (await _confirm(
-      'Tuvali temizle',
-      'Tüm boya silinsin mi? Geri al ile dönebilirsin.',
-      'Temizle',
+      'Tuvali temizle'.tr,
+      'Tüm boya silinsin mi? Geri al ile dönebilirsin.'.tr,
+      'Temizle'.tr,
     )) {
       canvasSurface.clear();
       _scheduleSave();
@@ -548,12 +566,12 @@ class _StudioScreenState extends State<StudioScreen>
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: const Text('Palet temizlendi'),
+          content: Text('Palet temizlendi'.tr),
           // Eylemli bildirimler Flutter'da varsayılan olarak kapanmaz;
           // araç çubuğunu kapatmasın diye birkaç saniyede kendisi gider.
           persist: false,
           duration: const Duration(seconds: 4),
-          action: SnackBarAction(label: 'Geri al', onPressed: p.undo),
+          action: SnackBarAction(label: 'Geri al'.tr, onPressed: p.undo),
         ),
       );
   }
@@ -575,42 +593,96 @@ class _StudioScreenState extends State<StudioScreen>
       );
   }
 
+  bool _framed = false; // paylaşırken ahşap çerçeve
+
+  Future<Uint8List> _exportPng() async {
+    if (!_framed) return canvasSurface.toPng();
+    final img = await canvasSurface.toImage();
+    final png = await framedPng(img);
+    img.dispose();
+    return png;
+  }
+
+  /// Resmin yapılışını oynat.
+  Future<void> _replay() async {
+    await _film.settle();
+    if (_film.frames.length < 3) {
+      _toast(
+        'Biraz daha boya: birkaç vuruştan sonra izleyebilirsin.'.tr,
+        icon: Icons.movie_outlined,
+      );
+      return;
+    }
+    final last = await canvasSurface.toPng();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReplayScreen(
+          frames: List.of(_film.frames),
+          last: last,
+          surface: canvasSurface,
+        ),
+      ),
+    );
+  }
+
   Future<void> _exportSheet() async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: const Color(0xFF3A1D0F),
-      builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Fotoğraflara kaydet'),
-              onTap: () => Navigator.pop(c, 'gallery'),
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (c) {
+        Widget tile(IconData icon, String text, String v) => ListTile(
+          leading: Icon(icon),
+          title: Text(text),
+          onTap: () => Navigator.pop(c, v),
+        );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                tile(
+                  Icons.photo_library_outlined,
+                  'Fotoğraflara kaydet'.tr,
+                  'gallery',
+                ),
+                tile(Icons.ios_share_rounded, 'Paylaş'.tr, 'share'),
+                StatefulBuilder(
+                  builder: (_, set) => SwitchListTile(
+                    secondary: const Icon(Icons.filter_frames_outlined),
+                    title: Text('Ahşap çerçeve ekle'.tr),
+                    subtitle: Text('Kaydederken ve paylaşırken'.tr),
+                    value: _framed,
+                    onChanged: (v) => set(() => _framed = v),
+                  ),
+                ),
+                tile(
+                  Icons.play_circle_outline_rounded,
+                  'Yapılışını izle'.tr,
+                  'replay',
+                ),
+                const Divider(color: Colors.white12, height: 9),
+                tile(Icons.layers_clear_outlined, 'Tuvali temizle'.tr, 'clear'),
+                tile(
+                  Icons.help_outline_rounded,
+                  'Nasıl kullanılır?'.tr,
+                  'help',
+                ),
+                const SizedBox(height: 8),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.ios_share_rounded),
-              title: const Text('Paylaş'),
-              onTap: () => Navigator.pop(c, 'share'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.layers_clear_outlined),
-              title: const Text('Tuvali temizle'),
-              onTap: () => Navigator.pop(c, 'clear'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.help_outline_rounded),
-              title: const Text('Nasıl kullanılır?'),
-              onTap: () => Navigator.pop(c, 'help'),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     if (!mounted || choice == null) return;
     switch (choice) {
+      case 'replay':
+        await _replay();
       case 'gallery':
         try {
           // Yalnız "ekleme" izni istenir (albüm için tam fotoğraf erişimi
@@ -619,29 +691,28 @@ class _StudioScreenState extends State<StudioScreen>
             if (!await Gal.requestPermission()) {
               _toast(
                 'Fotoğraflar izni verilmedi. Ayarlar > EmuPaint > Fotoğraflar '
-                'bölümünden izin verebilirsin.',
+                        'bölümünden izin verebilirsin.'
+                    .tr,
                 icon: Icons.error_outline,
               );
               return;
             }
           }
-          await Gal.putImageBytes(
-            await canvasSurface.toPng(),
-            name: 'emupaint_$id',
-          );
-          _toast('Fotoğraflara kaydedildi');
+          await Gal.putImageBytes(await _exportPng(), name: 'emupaint_$id');
+          _toast('Fotoğraflara kaydedildi'.tr);
         } on GalException catch (e) {
           _toast(switch (e.type) {
             GalExceptionType.permissionDenied =>
               'Fotoğraflar izni verilmedi. Ayarlar > EmuPaint > Fotoğraflar '
-                  'bölümünden izin verebilirsin.',
+                      'bölümünden izin verebilirsin.'
+                  .tr,
             GalExceptionType.notEnoughSpace =>
-              'Cihazda yeterli yer yok, kaydedilemedi.',
-            _ => 'Resim kaydedilemedi, lütfen tekrar dene.',
+              'Cihazda yeterli yer yok, kaydedilemedi.'.tr,
+            _ => 'Resim kaydedilemedi, lütfen tekrar dene.'.tr,
           }, icon: Icons.error_outline);
         }
       case 'share':
-        final png = await canvasSurface.toPng();
+        final png = await _exportPng();
         final dir = await getTemporaryDirectory();
         final f = File('${dir.path}/emupaint_$id.png');
         await f.writeAsBytes(png);
@@ -650,7 +721,7 @@ class _StudioScreenState extends State<StudioScreen>
         await SharePlus.instance.share(
           ShareParams(
             files: [XFile(f.path)],
-            text: 'EmuPaint ile yaptım',
+            text: 'EmuPaint ile yaptım'.tr,
             sharePositionOrigin: box == null
                 ? null
                 : box.localToGlobal(Offset.zero) & box.size,
@@ -676,36 +747,41 @@ class _StudioScreenState extends State<StudioScreen>
         content: Text(switch (_mode.kind) {
           ModeKind.coloring =>
             'Rengini tüpten al ya da palette karıştır, bir bölgeye dokunup '
-                'boya. Kova, dokunduğun bölgeyi tek seferde doldurur. '
-                '"Çizgide kal" açıkken boya, başladığın bölgenin dışına '
-                'çıkmaz.',
+                    'boya. Kova, dokunduğun bölgeyi tek seferde doldurur. '
+                    '"Çizgide kal" açıkken boya, başladığın bölgenin dışına '
+                    'çıkmaz.'
+                .tr,
           ModeKind.numbers =>
             'Alttan bir numara seç. O numaranın boş yerleri taralı görünür; '
-                'boya yalnız oralara sürülür. Küçük bölgeler için iki parmakla '
-                'yakınlaş.',
+                    'boya yalnız oralara sürülür. Küçük bölgeler için iki parmakla '
+                    'yakınlaş.'
+                .tr,
           ModeKind.steps =>
             'Mavi çizgilerin üstünden geç, sonra ileri okuna dokun. Büyük '
-                'biçimlerden ayrıntılara gidersin. Son adımdan sonra kılavuz '
-                'gizlenir; resmini istediğin gibi boya. Kılavuz kaydedilen '
-                'resimde görünmez.',
+                    'biçimlerden ayrıntılara gidersin. Son adımdan sonra kılavuz '
+                    'gizlenir; resmini istediğin gibi boya. Kılavuz kaydedilen '
+                    'resimde görünmez.'
+                .tr,
           ModeKind.scratch =>
             'Siyah boyayı kazı, altından renkler çıksın. İnce uçla çiz, '
-                'yuvarlak ve yassı uçla geniş alan aç. Alttaki renkleri '
-                'şeritten değiştirebilirsin.',
+                    'yuvarlak ve yassı uçla geniş alan aç. Alttaki renkleri '
+                    'şeritten değiştirebilirsin.'
+                .tr,
           _ =>
             'Tuvalin herhangi bir yerine çiz, desen bütün dilimlerde '
-                'tekrarlanır. Dilim sayısını ve aynayı üstten değiştir. '
-                'Kılavuz çizgileri kaydedilen resimde görünmez.',
+                    'tekrarlanır. Dilim sayısını ve aynayı üstten değiştir. '
+                    'Kılavuz çizgileri kaydedilen resimde görünmez.'
+                .tr,
         }),
         actions: [
           if (!_noPalette)
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Aletleri göster'),
+              child: Text('Aletleri göster'.tr),
             ),
           FilledButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Tamam'),
+            child: Text('Tamam'.tr),
           ),
         ],
       ),
@@ -777,11 +853,13 @@ class _StudioScreenState extends State<StudioScreen>
         child = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            arrow(Icons.chevron_left_rounded, 'Önceki adım', at - 1),
+            arrow(Icons.chevron_left_rounded, 'Önceki adım'.tr, at - 1),
             SizedBox(
               width: 128,
               child: Text(
-                at == n ? 'Kılavuz gizli' : 'Adım ${at + 1} / $n',
+                at == n
+                    ? 'Kılavuz gizli'.tr
+                    : 'Adım {}'.trWith('${at + 1} / $n'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Wood.cream,
@@ -789,12 +867,12 @@ class _StudioScreenState extends State<StudioScreen>
                 ),
               ),
             ),
-            arrow(Icons.chevron_right_rounded, 'Sonraki adım', at + 1),
+            arrow(Icons.chevron_right_rounded, 'Sonraki adım'.tr, at + 1),
           ],
         );
       case ModeKind.coloring:
         final on = canvasSurface.lockToRegion;
-        child = chip('Çizgide kal', on, () {
+        child = chip('Çizgide kal'.tr, on, () {
           HapticFeedback.selectionClick();
           setState(() {
             canvasSurface
@@ -811,7 +889,7 @@ class _StudioScreenState extends State<StudioScreen>
               chip('$n', _mode.folds == n, () => _setMandala(folds: n)),
             const SizedBox(width: 4),
             chip(
-              'Ayna',
+              'Ayna'.tr,
               _mode.mirror,
               () => _setMandala(mirror: !_mode.mirror),
               icon: Icons.flip_rounded,
@@ -840,7 +918,7 @@ class _StudioScreenState extends State<StudioScreen>
               ),
               const SizedBox(width: 10),
               Text(
-                '%${(o.progress * 100).floor()}',
+                '%{}'.trWith((o.progress * 100).floor()),
                 style: const TextStyle(
                   color: Wood.cream,
                   fontWeight: FontWeight.w700,
@@ -950,36 +1028,40 @@ class _StudioScreenState extends State<StudioScreen>
   List<CoachStep> _tourSteps() => [
     CoachStep(
       _kTubes,
-      'Renk al',
-      'Bir tüpe dokun: fırçan o renge batar ve palete taze boya sıkılır.',
+      'Renk al'.tr,
+      'Bir tüpe dokun: fırçan o renge batar ve palete taze boya sıkılır.'.tr,
       icon: Icons.colorize_rounded,
     ),
     CoachStep(
       _kPalette,
-      'Palette karıştır',
+      'Palette karıştır'.tr,
       'Renkleri palette üst üste sür, gerçek boya gibi karışsın: mavi + sarı = yeşil. '
-          'Bir renge dokununca fırçan onu alır. Su kabına dokunursan boya saydamlaşır.',
+              'Bir renge dokununca fırçan onu alır. Su kabına dokunursan boya saydamlaşır.'
+          .tr,
       icon: Icons.palette_outlined,
     ),
     CoachStep(
       _kCanvas,
-      'Tuvale boya',
+      'Tuvale boya'.tr,
       'Parmağınla ya da kalemle tuvale sür. İki parmakla yakınlaşıp kaydırabilirsin. '
-          'Bir yere basılı tutarsan oradaki renk fırçana alınır.',
+              'Bir yere basılı tutarsan oradaki renk fırçana alınır.'
+          .tr,
       icon: Icons.brush_rounded,
     ),
     CoachStep(
       _kSide,
-      'Temizle ve boyut seç',
+      'Temizle ve boyut seç'.tr,
       'Bez fırçanı siler, sünger paleti temizler. Kaydırıcıyla fırça boyutunu ayarla; '
-          'aşağıdaki daire fırçandaki rengi ve boya miktarını gösterir.',
+              'aşağıdaki daire fırçandaki rengi ve boya miktarını gösterir.'
+          .tr,
       icon: Icons.cleaning_services_outlined,
     ),
     CoachStep(
       _kTools,
-      'Aletini seç',
+      'Aletini seç'.tr,
       'Fırçalar, bıçak, mürekkep ucu, sprey, kova, silgi: şeridi kaydırınca hepsi çıkar. '
-          'Resmin kendiliğinden kaydedilir.',
+              'Resmin kendiliğinden kaydedilir.'
+          .tr,
       icon: Icons.handyman_outlined,
     ),
   ];
@@ -1044,7 +1126,7 @@ class _StudioScreenState extends State<StudioScreen>
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Galeri',
+            tooltip: 'Galeri'.tr,
             onPressed: () => Navigator.maybePop(context),
             icon: const Icon(
               Icons.arrow_back_ios_new_rounded,
@@ -1062,16 +1144,16 @@ class _StudioScreenState extends State<StudioScreen>
               ),
             ),
           if (!_noPalette)
-            btn(Icons.palette_rounded, 'Boya takımı', _chooseSet),
+            btn(Icons.palette_rounded, 'Boya takımı'.tr, _chooseSet),
           btn(
             Icons.architecture_rounded,
-            'Çizim yardımcıları',
+            'Çizim yardımcıları'.tr,
             _openAids,
             on: _aids.active,
           ),
           btn(
             Icons.undo_rounded,
-            'Geri al',
+            'Geri al'.tr,
             canvasSurface.canUndo
                 ? () {
                     canvasSurface.undo();
@@ -1082,7 +1164,7 @@ class _StudioScreenState extends State<StudioScreen>
           ),
           btn(
             Icons.redo_rounded,
-            'İleri al',
+            'İleri al'.tr,
             canvasSurface.canRedo
                 ? () {
                     canvasSurface.redo();
@@ -1091,7 +1173,11 @@ class _StudioScreenState extends State<StudioScreen>
                   }
                 : null,
           ),
-          btn(Icons.more_horiz_rounded, 'Kaydet, paylaş, yardım', _exportSheet),
+          btn(
+            Icons.more_horiz_rounded,
+            'Kaydet, paylaş, yardım'.tr,
+            _exportSheet,
+          ),
         ],
       ),
     );
@@ -1166,6 +1252,7 @@ class _StudioScreenState extends State<StudioScreen>
                                 }
                               },
                               onStrokeEnd: () {
+                                _film.capture(canvasSurface);
                                 _scheduleSave();
                                 setState(() {});
                               },
@@ -1297,7 +1384,7 @@ class _StudioScreenState extends State<StudioScreen>
                     fit: BoxFit.scaleDown,
                     child: PaintTube(
                       color: tubes[i].color,
-                      name: tubes[i].name,
+                      name: tubes[i].name.tr,
                       selected: _lastTube == i,
                       onTap: () => _pickTube(i),
                     ),
@@ -1315,7 +1402,7 @@ class _StudioScreenState extends State<StudioScreen>
             key: _kSide,
             children: [
               Tooltip(
-                message: 'Fırçayı sil',
+                message: 'Fırçayı sil'.tr,
                 child: GestureDetector(
                   onTap: _wipe,
                   child: SizedBox(
@@ -1331,7 +1418,7 @@ class _StudioScreenState extends State<StudioScreen>
               ),
               const SizedBox(width: 10),
               Tooltip(
-                message: 'Paleti temizle',
+                message: 'Paleti temizle'.tr,
                 child: GestureDetector(
                   onTap: _clearPalette,
                   child: const SizedBox(width: 64, child: Sponge()),
@@ -1359,7 +1446,7 @@ class _StudioScreenState extends State<StudioScreen>
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'Son karışımlar',
+              'Son karışımlar'.tr,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -1372,7 +1459,7 @@ class _StudioScreenState extends State<StudioScreen>
             alignment: Alignment.centerLeft,
             child: _recent.isEmpty
                 ? Text(
-                    'Palette renkleri karıştırınca burada görünür.',
+                    'Palette renkleri karıştırınca burada görünür.'.tr,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: Wood.cream.withValues(alpha: 0.45),
@@ -1430,7 +1517,7 @@ class _StudioScreenState extends State<StudioScreen>
                       fit: BoxFit.scaleDown,
                       child: PaintTube(
                         color: tubes[i].color,
-                        name: tubes[i].name,
+                        name: tubes[i].name.tr,
                         selected: _lastTube == i,
                         onTap: () => _pickTube(i),
                       ),
@@ -1485,7 +1572,7 @@ class _StudioScreenState extends State<StudioScreen>
           Semantics(
             button: true,
             selected: t.id == _mode.theme,
-            label: '${t.name} renkleri',
+            label: '{} renkleri'.trWith(t.name.tr),
             child: _Swatch(
               color: t.colors.first,
               gradient: SweepGradient(colors: [...t.colors, t.colors.first]),
@@ -1584,13 +1671,13 @@ class _StudioScreenState extends State<StudioScreen>
         );
     final rag = care(
       Icons.cleaning_services_rounded,
-      'Fırçayı bezle sil',
+      'Fırçayı bezle sil'.tr,
       Wood.cream,
       _wipe,
     );
     final water = care(
       Icons.water_drop_rounded,
-      'Fırçayı suya batır',
+      'Fırçayı suya batır'.tr,
       _cleanWater,
       _dip,
     );
@@ -1660,7 +1747,7 @@ class _StudioScreenState extends State<StudioScreen>
               children: [
                 for (final t in _toolset)
                   Tooltip(
-                    message: _toolNames[t]!.$1,
+                    message: _toolNames[t]!.$1.tr,
                     child: _MiniTool(
                       tool: t,
                       selected: brush.tool == t,
@@ -1814,7 +1901,7 @@ class _StudioScreenState extends State<StudioScreen>
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Tooltip(
-            message: 'Fırçayı sil',
+            message: 'Fırçayı sil'.tr,
             child: GestureDetector(
               onTap: _wipe,
               behavior: HitTestBehavior.opaque,
@@ -1828,10 +1915,10 @@ class _StudioScreenState extends State<StudioScreen>
           ),
           const SizedBox(height: 10),
           Tooltip(
-            message: 'Paleti temizle',
+            message: 'Paleti temizle'.tr,
             child: Semantics(
               button: true,
-              label: 'Paleti süngerle temizle',
+              label: 'Paleti süngerle temizle'.tr,
               child: GestureDetector(
                 onTap: _clearPalette,
                 child: const Sponge(),
@@ -1897,11 +1984,11 @@ class _StudioScreenState extends State<StudioScreen>
                         ? c.maxWidth / _toolset.length
                         : c.maxWidth / ((c.maxWidth / 62).floor() - .5),
                     child: Tooltip(
-                      message: _toolNames[t]!.$1,
+                      message: _toolNames[t]!.$1.tr,
                       child: Semantics(
                         button: true,
                         selected: brush.tool == t,
-                        label: _toolNames[t]!.$1,
+                        label: _toolNames[t]!.$1.tr,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
@@ -1937,7 +2024,7 @@ class _StudioScreenState extends State<StudioScreen>
                                 const SizedBox(height: 2),
                                 // yazı tipi: iPhone'da Apple'ın, Android'de Android'in sistem yazı tipi
                                 Text(
-                                  _toolNames[t]!.$2,
+                                  _toolNames[t]!.$2.tr,
                                   maxLines: 1,
                                   style: TextStyle(
                                     fontSize: 10.5,
@@ -2015,10 +2102,10 @@ class _FocusButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: focus ? 'Paleti göster' : 'Odak modu',
+      message: focus ? 'Paleti göster'.tr : 'Odak modu'.tr,
       child: Semantics(
         button: true,
-        label: focus ? 'Paleti göster' : 'Odak modu: tuvali büyüt',
+        label: focus ? 'Paleti göster'.tr : 'Odak modu: tuvali büyüt'.tr,
         child: GestureDetector(
           onTap: onTap,
           child: Container(
@@ -2052,7 +2139,7 @@ class _Handle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: down ? 'Paleti gizle' : 'Paleti göster',
+      label: down ? 'Paleti gizle'.tr : 'Paleti göster'.tr,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onDown,

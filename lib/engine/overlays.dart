@@ -241,6 +241,7 @@ class NumbersOverlay extends LineArtOverlay {
         text: TextSpan(
           text: '$n',
           style: TextStyle(
+            fontFamily: 'Roboto', // iOS'ta yoksa sistem yazısı kullanılır
             fontSize: fs,
             height: 1,
             fontWeight: on ? FontWeight.w800 : FontWeight.w600,

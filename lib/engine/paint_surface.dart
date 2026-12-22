@@ -966,6 +966,26 @@ class PaintSurface extends ChangeNotifier {
     });
   }
 
+  /// Ekrandaki halin küçük kopyası (RGB): genişlik, yükseklik, pikseller.
+  (int, int, Uint8List) small(int sw) {
+    final sh = (sw * h / w).round();
+    final out = Uint8List(sw * sh * 3);
+    var k = 0;
+    for (var y = 0; y < sh; y++) {
+      final y0 = y * h ~/ sh, y1 = math.min(h - 1, y0 + 1);
+      for (var x = 0; x < sw; x++) {
+        final x0 = x * w ~/ sw, x1 = math.min(w - 1, x0 + 1);
+        final a = (y0 * w + x0) * 4, b = (y0 * w + x1) * 4;
+        final c = (y1 * w + x0) * 4, d = (y1 * w + x1) * 4;
+        for (var i = 0; i < 3; i++) {
+          out[k++] =
+              (rgba[a + i] + rgba[b + i] + rgba[c + i] + rgba[d + i]) >> 2;
+        }
+      }
+    }
+    return (sw, sh, out);
+  }
+
   /// Resmin tamamını PNG olarak verir.
   Future<Uint8List> toPng() async {
     final img = await toImage();

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../engine/brush.dart';
+import '../data/lang.dart';
 
 /// Atölyenin renkleri.
 class Wood {
@@ -307,8 +308,8 @@ class BrushPreview extends StatelessWidget {
     );
     return Semantics(
       label: [
-        load < 0.02 ? 'Fırça temiz' : 'Fırça boyalı',
-        if (water > 0.05) 'ıslak',
+        load < 0.02 ? 'Fırça temiz'.tr : 'Fırça boyalı'.tr,
+        if (water > 0.05) 'ıslak'.tr,
       ].join(', '),
       child: Stack(
         clipBehavior: Clip.none,
@@ -364,8 +365,8 @@ class RagWidget extends StatelessWidget {
           BoxShadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 3)),
         ],
       ),
-      child: const Text(
-        'Bez',
+      child: Text(
+        'Bez'.tr,
         style: TextStyle(color: Color(0xFF6B5442), fontWeight: FontWeight.w600),
       ),
     );
@@ -522,7 +523,7 @@ class _WaterCupState extends State<WaterCup>
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Su kabı: fırçayı suya batır',
+      label: 'Su kabı: fırçayı suya batır'.tr,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onDip,
