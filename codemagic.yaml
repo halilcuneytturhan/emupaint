@@ -51,4 +51,5 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Yalnız yükler; dış testçi incelemesine göndermez (iç test grubu yine dener).
+        submit_to_testflight: false
