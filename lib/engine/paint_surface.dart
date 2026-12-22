@@ -415,6 +415,19 @@ class PaintSurface extends ChangeNotifier {
 
   // ---------------------------------------------------------------- örnekleme
 
+  /// Orada boya var mı?
+  bool paintAt(double x, double y) =>
+      height[y.floor().clamp(0, h - 1) * w + x.floor().clamp(0, w - 1)] > 0.05;
+
+  /// Suyun boyayı ne kadar saydamlaştırdığı: 0 = örtücü, 1 = ince sulu boya.
+  /// Palette su yalnız karıştırmayı kolaylaştırır.
+  double _wash(double water) =>
+      kind == SurfaceKind.wood ? 0 : math.min(1, water * 1.6);
+
+  /// Boya kalınlığını suyla inceltir; ince boyanın altı görünür.
+  static double _thin(double dry, double wet, double k) =>
+      dry <= 0 || k <= 0 ? dry : dry * math.pow(wet / dry, k);
+
   /// (x,y) çevresindeki ortalama boya rengini [out]'a yazar.
   void sample(double x, double y, Float32List out) {
     final cx = x.round().clamp(0, w - 1), cy = y.round().clamp(0, h - 1);
@@ -478,6 +491,7 @@ class PaintSurface extends ChangeNotifier {
     final invR2 = 1.0 / (rf * rf);
     final invR = 1.0 / r;
     final flatLen = r * 0.35, knifeLen = r * 0.18;
+    final wash = _wash(water);
     final knifeLevel = 0.9 + load * 1.4;
 
     double pw = 0, p0 = 0, p1 = 0, p2 = 0, depSum = 0;
@@ -577,6 +591,17 @@ class PaintSurface extends ChangeNotifier {
             // yeni boya, kalan boyayla miktarı oranında karışır
             final added = nh - remain;
             mixT = added <= 0 ? 0 : added / (nh < 1e-4 ? 1e-4 : nh);
+            if (wash > 0 && le > 0.03) {
+              // sulu boya: altındakini kazımaz, üstüne saydam bir kat atar;
+              // üst üste sürdükçe koyulaşır
+              final film = 0.045 * le * (0.5 + 0.5 * prof) * (0.7 + 0.3 * b);
+              final wetH = hh < 0.11
+                  ? math.max(hh, film * s) + 0.0025 * s * le
+                  : hh;
+              nh = _thin(math.max(nh, 1e-3), math.max(wetH, 1e-3), wash);
+              final wetMix = hh < 0.012 ? 1.0 : s * 0.05;
+              mixT += (wetMix - mixT) * wash;
+            }
           case Tool.knife:
             if (load > 0.05) {
               depSum += s * load * 0.9;
@@ -591,19 +616,33 @@ class PaintSurface extends ChangeNotifier {
             mixT = s * 0.35 * (wet > 0.15 ? 1 : wet / 0.15 * 0.4);
             nh = hh * (1 - s * 0.08);
           case Tool.liner:
-            mixT = load < 0.03 ? 0 : s * (1 - 0.6 * water);
-            nh = load < 0.03 ? hh : math.max(hh, 0.32 * s);
+            mixT = load < 0.03
+                ? 0
+                : hh < 0.012
+                ? 1
+                : s * (1 - 0.96 * wash);
+            nh = load < 0.03 ? hh : math.max(hh, _thin(0.32, 0.055, wash) * s);
           case Tool.dry:
             final le = load * 1.5 > 1 ? 1.0 : load * 1.5;
             depSum += s * le * 0.5;
-            mixT = s * le * 0.75;
-            nh = le < 0.03 ? hh : math.max(hh, 0.45 * le * b);
+            mixT = le >= 0.03 && hh < 0.012
+                ? 1
+                : s * le * 0.75 * (1 - 0.92 * wash);
+            nh = le < 0.03
+                ? hh
+                : math.max(hh, _thin(0.45 * le * b, 0.055, wash));
           case Tool.spray:
             // ince ince üst üste biner: yumuşak geçişler
-            mixT = load < 0.03 ? 0 : s * 0.16 * (0.3 + 1.4 * _rnd.nextDouble());
-            nh = load < 0.03 || hh >= 0.14
+            mixT = load < 0.03
+                ? 0
+                : s *
+                      0.16 *
+                      (1 - 0.75 * wash) *
+                      (0.3 + 1.4 * _rnd.nextDouble());
+            final top = 0.14 - 0.09 * wash;
+            nh = load < 0.03 || hh >= top
                 ? hh
-                : hh + (0.14 - hh) * math.min(1, s * 0.6);
+                : hh + (top - hh) * math.min(1, s * 0.6);
           case Tool.eraser || Tool.fill:
             mixT = 0; // silgi yukarıda işlendi, kova iz bırakmaz
             nh = hh;
@@ -625,6 +664,7 @@ class PaintSurface extends ChangeNotifier {
           (isFinger ? 1.4 : 1.0) *
           (1 - load * 0.7) *
           (1 + water);
+      k *= 1 - wash * load; // sulu boya üstten geçer, rengi temiz kalır
       if (k > 0.6) k = 0.6;
       col[0] += (p0 / pw - col[0]) * k;
       col[1] += (p1 / pw - col[1]) * k;
@@ -632,14 +672,19 @@ class PaintSurface extends ChangeNotifier {
       // Boyalı ya da ıslak fırça tuvalden boya toplar. Bezle silinmiş kuru
       // fırça toplamaz: yoksa birkaç vuruşta yeniden dolup boyamaya devam
       // eder (bez çalışmıyor gibi görünür).
-      if (!isFinger && (brush.load >= 0.03 || water > 0)) {
-        brush.load = math.min(1.0, brush.load + pw / area * 0.05);
+      // Palet başka: temiz fırça oradan her zaman boya alır.
+      final onPalette = kind == SurfaceKind.wood && tool != Tool.knife;
+      if (!isFinger && (brush.load >= 0.03 || water > 0 || onPalette)) {
+        brush.load = math.min(
+          1.0,
+          brush.load + pw / area * (onPalette ? 0.2 : 0.05),
+        );
       }
     }
     if (!isFinger && !erase) {
       brush.load = math.max(0.0, brush.load - depSum / (area * 400));
       // fırçadaki su kullandıkça azalır
-      if (water > 0) brush.water = math.max(0.0, water - 0.004);
+      if (water > 0) brush.water = math.max(0.0, water - 0.0015);
     }
     _mark(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
   }
@@ -653,7 +698,9 @@ class PaintSurface extends ChangeNotifier {
 
   /// (x,y)'nin bulunduğu alanı tek renge boyar. Boyama kitabında alan,
   /// çizimin bölgesidir; diğerlerinde aynı renkteki bitişik yer.
-  void fill(double x, double y, Float32List col) {
+  /// Sulu kova altındakini örtmez, renklendirir.
+  void fill(double x, double y, Float32List col, {double water = 0}) {
+    final wash = _wash(water);
     final sx = x.floor(), sy = y.floor();
     if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
     final start = sy * w + sx;
@@ -721,10 +768,11 @@ class PaintSurface extends ChangeNotifier {
       for (var px = x0; px <= x1; px++) {
         final i = py * w + px;
         if (area[i] == 0) continue;
-        a[i * 3] = col[0];
-        a[i * 3 + 1] = col[1];
-        a[i * 3 + 2] = col[2];
-        if (height[i] < 0.3) height[i] = 0.3;
+        final mix = height[i] < 0.012 ? 1.0 : 1 - 0.55 * wash;
+        for (var c = 0; c < 3; c++) {
+          a[i * 3 + c] += (col[c] - a[i * 3 + c]) * mix;
+        }
+        height[i] = math.max(height[i], _thin(0.3, 0.055, wash));
       }
     }
     dirty = true;

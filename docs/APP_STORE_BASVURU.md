@@ -128,6 +128,7 @@ Atölye büyüdü!
 • 8 boya takımı ve özel renk seçici
 • Yeni aletler: mürekkep ucu, kuru fırça, sprey, boya kovası, silgi
 • Düz çizgi, dikdörtgen ve daire; çizgi sabitleyici, ızgara ve perspektif kılavuzu, ayna, tuval rengi
+• Su ve bez yenilendi: sulu boya artık saydam, temiz fırça paletten hemen renk alıyor
 ```
 
 ### Açıklamada değişecek "ARAÇLAR" bölümü

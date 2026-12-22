@@ -142,14 +142,27 @@ class Stroke {
       final a = 2 * math.pi * k / n, ca = math.cos(a), sa = math.sin(a);
       for (final f in s.mirror ? const [1.0, -1.0] : const [1.0]) {
         final px = (_lx - cx) * f, py = _ly - cy;
-        s.fill(cx + px * ca - py * sa, cy + px * sa + py * ca, brush.color);
+        s.fill(
+          cx + px * ca - py * sa,
+          cy + px * sa + py * ca,
+          brush.color,
+          water: brush.water,
+        );
       }
     }
+    brush.water = math.max(0, brush.water - 0.15);
   }
 
   /// Dokunup kaldırınca tek bir iz bırak.
   void tap() {
-    if (_tool == Tool.fill) {
+    if (surface.kind == SurfaceKind.wood &&
+        _tool != Tool.eraser &&
+        surface.paintAt(_lx, _ly)) {
+      // palette bir renge dokunmak: o renk fırçaya geçer
+      final c = Float32List(3);
+      surface.sample(_lx, _ly, c);
+      brush.loadPaint(c);
+    } else if (_tool == Tool.fill) {
       _fill();
     } else {
       _dab(_lx, _ly);

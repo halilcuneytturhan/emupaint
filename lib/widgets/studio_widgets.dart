@@ -269,15 +269,17 @@ class BrushPreview extends StatelessWidget {
     required this.color,
     required this.load,
     required this.size,
+    this.water = 0,
   });
   final Color color;
   final double load;
   final double size;
+  final double water; // ıslaksa köşesinde damla görünür
 
   @override
   Widget build(BuildContext context) {
     final d = (size / 60 * 30).clamp(6.0, 30.0);
-    return Container(
+    final ball = Container(
       width: 46,
       height: 46,
       decoration: BoxDecoration(
@@ -301,6 +303,36 @@ class BrushPreview extends StatelessWidget {
               ? Border.all(color: Wood.cream.withValues(alpha: 0.5))
               : null,
         ),
+      ),
+    );
+    return Semantics(
+      label: [
+        load < 0.02 ? 'Fırça temiz' : 'Fırça boyalı',
+        if (water > 0.05) 'ıslak',
+      ].join(', '),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          ball,
+          if (water > 0.05)
+            Positioned(
+              right: -3,
+              top: -3,
+              child: Container(
+                width: 19,
+                height: 19,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF2F8FC4),
+                ),
+                child: const Icon(
+                  Icons.water_drop_rounded,
+                  size: 13,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

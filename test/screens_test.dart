@@ -6,6 +6,8 @@ import 'package:emupaint/screens/gallery_screen.dart';
 import 'package:emupaint/screens/intro_screen.dart';
 import 'package:emupaint/screens/studio_screen.dart';
 import 'package:emupaint/widgets/mode_widgets.dart';
+import 'package:emupaint/widgets/studio_widgets.dart';
+import 'package:emupaint/widgets/surface_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -97,6 +99,69 @@ void main() {
         await t.pump(const Duration(seconds: 1));
         expect(find.byType(StudioScreen), findsNothing);
       }
+    });
+  }
+
+  for (final (name, size) in const [
+    ('küçük telefon', Size(320, 568)),
+    ('telefon yatay', Size(667, 375)),
+    ('iPad', Size(820, 1180)),
+    ('iPad yatay', Size(1180, 820)),
+  ]) {
+    testWidgets('bez ve su iki görünümde de çalışır: $name', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        EmuPaintApp(
+          store: EmptyStore(),
+          home: StudioScreen(store: EmptyStore()),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      BrushPreview preview() => t.widget(find.byType(BrushPreview).first);
+
+      await t.tap(find.byType(PaintTube).at(2));
+      await t.pump();
+      expect(preview().load, 1);
+      await t.tap(find.byType(WaterCup));
+      await t.pump();
+      expect(
+        t
+            .widgetList<BrushPreview>(find.byType(BrushPreview))
+            .every((p) => p.water == 1),
+        isTrue,
+      );
+      expect(find.byIcon(Icons.water_drop_rounded), findsOneWidget);
+      await t.tap(find.byTooltip('Fırçayı sil'));
+      await t.pump();
+      expect(preview().load, 0);
+      expect(preview().water, 0);
+
+      // temiz fırçayla boyamaya çalışınca sebebi söylenir
+      final canvas = find.byWidgetPredicate(
+        (w) => w is SurfaceView && w.zoomable,
+      );
+      await t.tapAt(t.getCenter(canvas));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Önce bir renk al'), findsOneWidget);
+      await t.pump(const Duration(seconds: 3));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.textContaining('Önce bir renk al'), findsNothing);
+
+      // odak modu: palet yokken de bez ve su elde
+      await t.tap(find.byTooltip('Odak modu'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byTooltip('Fırçayı suya batır'));
+      await t.pump();
+      expect(preview().water, 1);
+      await t.tap(find.byTooltip('Fırçayı bezle sil'));
+      await t.pump();
+      expect(preview().water, 0);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
     });
   }
 }

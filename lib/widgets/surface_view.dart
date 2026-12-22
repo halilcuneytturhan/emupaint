@@ -259,6 +259,9 @@ class _SurfaceViewState extends State<SurfaceView>
             }
             if (e.pointer != _strokePointer || _stroke == null) return;
             if ((e.localPosition - _downPos).distance > 10) _hold?.cancel();
+            // titreyen parmak da dokunuş sayılsın (palette pay daha geniş)
+            final slop = widget.surface.kind == SurfaceKind.wood ? 7 : 3;
+            if (!_moved && (e.localPosition - _downPos).distance < slop) return;
             final (x, y, r) = _map(e, size);
             if (_shaping) {
               if (!_moved && (e.localPosition - _downPos).distance < 6) return;

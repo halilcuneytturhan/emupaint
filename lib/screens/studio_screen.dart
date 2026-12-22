@@ -68,13 +68,16 @@ class _StudioScreenState extends State<StudioScreen>
   bool _saving = false;
   bool _canvasSaved = false;
   bool _sizing = false;
-  Color _waterTint = const Color(0xFFBFE3F2); // temiz su
+  static const _cleanWater = Color(0xFFBFE3F2);
+  Color _waterTint = _cleanWater;
   int _dips = 0;
   bool _tour = false; // tanıtım gösteriliyor
   final _kTubes = GlobalKey(), _kPalette = GlobalKey(), _kCanvas = GlobalKey();
   final _kSide = GlobalKey(),
       _kTools = GlobalKey(); // boyut kaydırıcısı oynatılıyor
   bool _ragAnim = false;
+  String? _hint; // tuvalin üstünde kısa süre görünen bilgi
+  Timer? _hintTimer;
   bool _focus = false; // odak modu: palet şerite iner, tuval büyür
   final List<Float32List> _recent = []; // son karışımlar
   Timer? _autosave;
@@ -301,7 +304,7 @@ class _StudioScreenState extends State<StudioScreen>
       brush.load > 0.05 ? _brushColor : tubes[4].color,
     );
     if (c == null || !mounted) return;
-    brush.loadPaint(absorbanceOf(c));
+    _loadColor(absorbanceOf(c));
     _picked();
   }
 
@@ -334,6 +337,7 @@ class _StudioScreenState extends State<StudioScreen>
     WidgetsBinding.instance.removeObserver(this);
     _numbers?.dispose();
     _autosave?.cancel();
+    _hintTimer?.cancel();
     super.dispose();
   }
 
@@ -381,7 +385,7 @@ class _StudioScreenState extends State<StudioScreen>
 
   void _pickTube(int i) {
     final c = tubes[i].absorbance;
-    brush.loadPaint(c);
+    _loadColor(c);
     final p = palette;
     if (p != null) {
       _squeeze(p, i);
@@ -400,6 +404,30 @@ class _StudioScreenState extends State<StudioScreen>
     p.blob(x, y, math.min(p.w * 0.058, p.h * 0.085), tubes[i].absorbance);
   }
 
+  /// Dokunuşları engellemeyen kısa bilgi.
+  void _say(String text) {
+    _hintTimer?.cancel();
+    setState(() => _hint = text);
+    _hintTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _hint = null);
+    });
+  }
+
+  /// Boyasız fırçayla iz çıkmaz: sebebini söyle.
+  void _warnIfClean() {
+    if (_noPalette || brush.load >= 0.03) return;
+    if (brush.tool == Tool.finger || brush.tool == Tool.eraser) return;
+    _say('Fırçan temiz. Önce bir renk al.');
+  }
+
+  /// Renk seçen kişi boyamak istiyor: silgi ya da parmak seçiliyse fırçaya dön.
+  void _loadColor(Float32List c) {
+    brush.loadPaint(c);
+    if (brush.tool == Tool.eraser || brush.tool == Tool.finger) {
+      brush.tool = Tool.round;
+    }
+  }
+
   /// Fırçayı suya batır. Boyalı fırça suyu biraz boyar.
   void _dip() {
     brush.dip();
@@ -408,6 +436,11 @@ class _StudioScreenState extends State<StudioScreen>
     }
     HapticFeedback.lightImpact();
     setState(() => _dips++);
+    _say(
+      brush.load > 0.05
+          ? 'Boya inceldi: saydam sürülür'
+          : 'Fırça ıslak. Şimdi renk al ya da boyayı yay.',
+    );
   }
 
   /// Fırçadaki rengi "son karışımlar"a ekle (aynısı varsa başa taşı).
@@ -452,6 +485,7 @@ class _StudioScreenState extends State<StudioScreen>
   void _wipe() {
     brush.wipe();
     HapticFeedback.lightImpact();
+    _say('Fırça temiz ve kuru');
     setState(() {
       _ragAnim = !_ragAnim;
       _lastTube = null;
@@ -495,6 +529,7 @@ class _StudioScreenState extends State<StudioScreen>
     final p = palette;
     if (p == null) return;
     p.clear();
+    _waterTint = _cleanWater; // su da tazelenir
     // tüplerin boyaları yerinde kalsın
     for (var i = 0; i < tubes.length; i++) {
       _squeeze(p, i);
@@ -507,6 +542,7 @@ class _StudioScreenState extends State<StudioScreen>
     if (p == null) return;
     _resetPalette();
     HapticFeedback.mediumImpact();
+    setState(() {});
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -922,7 +958,7 @@ class _StudioScreenState extends State<StudioScreen>
       _kPalette,
       'Palette karıştır',
       'Renkleri palette üst üste sür, gerçek boya gibi karışsın: mavi + sarı = yeşil. '
-          'Karışımın üstünden geçince fırçan o rengi alır. Su kabına dokunursan boya incelir.',
+          'Bir renge dokununca fırçan onu alır. Su kabına dokunursan boya saydamlaşır.',
       icon: Icons.palette_outlined,
     ),
     CoachStep(
@@ -1120,19 +1156,7 @@ class _StudioScreenState extends State<StudioScreen>
                               shape: _aids.shape,
                               onStrokeStart: () {
                                 canvasSurface.pushUndo();
-                                if (brush.tool == Tool.fill &&
-                                    brush.load < 0.03) {
-                                  ScaffoldMessenger.of(context)
-                                    ..clearSnackBars()
-                                    ..showSnackBar(
-                                      const SnackBar(
-                                        duration: Duration(seconds: 2),
-                                        content: Text(
-                                          'Kova için önce bir renk al.',
-                                        ),
-                                      ),
-                                    );
-                                }
+                                _warnIfClean();
                                 // renk hiç bitmesin ve karışmasın
                                 final o = _numbers;
                                 if (o != null) {
@@ -1145,6 +1169,12 @@ class _StudioScreenState extends State<StudioScreen>
                                 _scheduleSave();
                                 setState(() {});
                               },
+                            ),
+                            Positioned(
+                              top: 10,
+                              left: 8,
+                              right: 8,
+                              child: _HintPill(_hint),
                             ),
                             // odak modu düğmesi
                             if (!_noPalette)
@@ -1319,6 +1349,7 @@ class _StudioScreenState extends State<StudioScreen>
                   color: _brushColor,
                   load: brush.load,
                   size: brush.size,
+                  water: brush.water,
                 ),
               ),
             ],
@@ -1491,7 +1522,7 @@ class _StudioScreenState extends State<StudioScreen>
         color: _rgb(c),
         ring: true,
         onTap: () {
-          brush.loadPaint(c);
+          _loadColor(c);
           HapticFeedback.selectionClick();
           setState(() => _lastTube = null);
         },
@@ -1501,7 +1532,7 @@ class _StudioScreenState extends State<StudioScreen>
         color: tubes[i].color,
         selected: _lastTube == i,
         onTap: () {
-          brush.loadPaint(tubes[i].absorbance);
+          _loadColor(tubes[i].absorbance);
           HapticFeedback.selectionClick();
           setState(() => _lastTube = i);
         },
@@ -1511,14 +1542,57 @@ class _StudioScreenState extends State<StudioScreen>
   Widget _stripBody(bool vertical, List<Widget> swatches) {
     final preview = ListenableBuilder(
       listenable: canvasSurface,
-      builder: (_, _) => GestureDetector(
-        onTap: _wipe,
-        child: BrushPreview(
-          color: _brushColor,
-          load: brush.load,
-          size: brush.size,
-        ),
+      builder: (_, _) => BrushPreview(
+        color: _brushColor,
+        load: brush.load,
+        size: brush.size,
+        water: brush.water,
       ),
+    );
+    // odak modunda palet yok: bez ve su burada küçük düğme olarak durur
+    Widget care(IconData icon, String tip, Color bg, VoidCallback tap) =>
+        Tooltip(
+          message: tip,
+          child: Semantics(
+            button: true,
+            label: tip,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: tap,
+              // dokunma alanı görünenden yüksek
+              child: SizedBox(
+                width: vertical ? 32 : 40,
+                height: 46,
+                child: Center(
+                  child: Container(
+                    width: vertical ? 32 : 40,
+                    height: vertical ? 32 : 40,
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: vertical ? 18 : 21,
+                      color: Wood.dark,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    final rag = care(
+      Icons.cleaning_services_rounded,
+      'Fırçayı bezle sil',
+      Wood.cream,
+      _wipe,
+    );
+    final water = care(
+      Icons.water_drop_rounded,
+      'Fırçayı suya batır',
+      _cleanWater,
+      _dip,
     );
     final slider = SliderTheme(
       data: SliderTheme.of(context).copyWith(
@@ -1557,7 +1631,13 @@ class _StudioScreenState extends State<StudioScreen>
               const SizedBox(height: 12)
             else
               _Handle(onDown: () => _setFocus(false), down: false),
-            if (!_noPalette) ...[preview, const SizedBox(height: 6)],
+            if (!_noPalette) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [rag, preview, water],
+              ),
+              const SizedBox(height: 6),
+            ],
             Flexible(
               flex: _isNumbers ? 4 : 2,
               child: GridView.count(
@@ -1611,7 +1691,14 @@ class _StudioScreenState extends State<StudioScreen>
               _Handle(onDown: () => _setFocus(false), down: false),
             Row(
               children: [
-                if (!_noPalette) ...[preview, const SizedBox(width: 10)],
+                if (!_noPalette) ...[
+                  preview,
+                  const SizedBox(width: 10),
+                  rag,
+                  const SizedBox(width: 8),
+                  water,
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: SizedBox(
                     height: _isNumbers ? 46 : 34,
@@ -1688,7 +1775,7 @@ class _StudioScreenState extends State<StudioScreen>
                           onStrokeEnd: () {
                             _remember();
                             _scheduleSave();
-                            setState(() {});
+                            setState(() => _lastTube = null);
                           },
                         ),
                       ),
@@ -1730,6 +1817,7 @@ class _StudioScreenState extends State<StudioScreen>
             message: 'Fırçayı sil',
             child: GestureDetector(
               onTap: _wipe,
+              behavior: HitTestBehavior.opaque,
               child: AnimatedRotation(
                 turns: _ragAnim ? -0.01 : -0.03,
                 duration: const Duration(milliseconds: 300),
@@ -1761,6 +1849,7 @@ class _StudioScreenState extends State<StudioScreen>
               color: _brushColor,
               load: brush.load,
               size: brush.size,
+              water: brush.water,
             ),
           ),
         ],
@@ -1875,6 +1964,46 @@ class _StudioScreenState extends State<StudioScreen>
       ),
     );
   }
+}
+
+/// Tuvalin üstünde beliren kısa bilgi; dokunuşları engellemez.
+class _HintPill extends StatelessWidget {
+  const _HintPill(this.text);
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      child: text == null
+          ? const SizedBox.shrink()
+          : Semantics(
+              key: ValueKey(text),
+              liveRegion: true,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Wood.dark.withValues(alpha: 0.88),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    text!,
+                    style: const TextStyle(
+                      color: Wood.cream,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    ),
+  );
 }
 
 /// Tuvalin köşesindeki odak modu düğmesi.
