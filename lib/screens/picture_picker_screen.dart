@@ -81,6 +81,7 @@ class PicturePickerScreen extends StatelessWidget {
       button: true,
       label: art.name.tr,
       excludeSemantics: true,
+      onTap: () => Navigator.pop(context, _mode(art.id)),
       child: GestureDetector(
         onTap: () => Navigator.pop(context, _mode(art.id)),
         child: Column(

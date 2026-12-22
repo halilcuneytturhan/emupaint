@@ -62,6 +62,7 @@ Future<Object?> showTubeSets(
             selected: s.id == current.id,
             label: '{} boya takımı'.trWith(s.name.tr),
             excludeSemantics: true,
+            onTap: () => Navigator.pop(c, s),
             child: Material(
               color: s.id == current.id
                   ? Wood.accent.withValues(alpha: 0.18)

@@ -27,6 +27,7 @@ class ModeCard extends StatelessWidget {
       button: true,
       label: '$title. $text',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: const Color(0xFF3A1D0F),
         clipBehavior: Clip.antiAlias,
@@ -294,6 +295,7 @@ class NumberSwatch extends StatelessWidget {
           '${'{} numaralı renk'.trWith(number)}, '
           '${done ? 'tamamlandı'.tr : 'yüzde {}'.trWith((progress * 100).round())}',
       excludeSemantics: true,
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
