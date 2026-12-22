@@ -92,5 +92,5 @@ Son güncelleme: 22 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 
 ## 8. Bilinen küçük konular (engel değil)
 
-- iPad galerisinde birkaç resim varken alt kısım boş görünüyor. Ret gelirse ya da 1.1'de ızgara büyütülebilir. Daha önce denenmiş bir tasarım yerel bir dalda kaldı, repoda yok.
+- iPad galerisinde kartlar ve resimler 22 Aralık'ta büyütüldü (dikeyde 3'lü iki sıra kart).
 - 1.1 için fikir: kullanıcı yorumlarına göre yeni özellikler, Google Play sürümü.

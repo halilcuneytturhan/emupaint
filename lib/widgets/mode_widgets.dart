@@ -209,6 +209,7 @@ class _ModeArtPainter extends CustomPainter {
         text: TextSpan(
           text: '$n',
           style: const TextStyle(
+            fontFamily: 'Roboto', // iOS'ta yoksa sistem yazısı kullanılır
             color: Color(0xFF3A1D0F),
             fontSize: 12,
             height: 1,

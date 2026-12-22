@@ -586,7 +586,7 @@ class _StudioScreenState extends State<StudioScreen>
             children: [
               Icon(icon, color: Wood.accent),
               const SizedBox(width: 10),
-              Text(msg),
+              Expanded(child: Text(msg)),
             ],
           ),
         ),

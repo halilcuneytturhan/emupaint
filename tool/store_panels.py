@@ -3,7 +3,7 @@
 
 Önce ham ekranlar (bkz. store_panels_test.dart), sonra:
     python3 tool/store_panels.py
-Çıktı: store_assets/appstore_1.1/<dil>/<cihaz>_<sıra>.png
+Çıktı: store_assets/appstore_1.1/<dil>/<cihaz>_<sıra>.jpg
 iPhone 1179x2556, iPad 2064x2752, RGB (saydamlık yok: Apple istemiyor).
 """
 import os
@@ -58,7 +58,7 @@ def panel(dev, lang, raw, color, text):
     screen = screen.resize((sw, sh), Image.LANCZOS)
     b = int(w * (0.018 if dev == "iphone" else 0.016))
     r = int(sw * (0.125 if dev == "iphone" else 0.03))
-    x, sy = (w - sw) // 2, int(h * 0.198)
+    x, sy = (w - sw) // 2, int(h * (0.198 if dev == "iphone" else 0.212))
     shadow = Image.new("L", (w, h), 0)
     ImageDraw.Draw(shadow).rounded_rectangle(
         (x - b, sy - b + 40, x + sw + b, sy + sh + b + 40), r + b, fill=120)
@@ -82,4 +82,4 @@ if __name__ == "__main__":
             for i, p in enumerate(PANELS, 1):
                 if os.path.exists(f"{RAW}/{lang}_{dev}_{p[0]}.png"):
                     panel(dev, lang, p[0], p[1], p[col]).save(
-                        f"{OUT}/{lang}/{dev}_{i}.png", optimize=True)
+                        f"{OUT}/{lang}/{dev}_{i}.jpg", quality=90)

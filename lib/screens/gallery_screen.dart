@@ -330,6 +330,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   /// Resim yapma modları: telefonda 2'li, tablette 3'lü, genişte tek sıra.
   Widget _modes() {
+    final screen = MediaQuery.sizeOf(context);
+    final wide = screen.width >= 840 && screen.width > screen.height;
     const items = [
       (ModeKind.free, 'Serbest Resim', 'Boş tuval, palet, fırça'),
       (ModeKind.coloring, 'Boyama Kitabı', 'Hazır çizimleri boya'),
@@ -348,15 +350,18 @@ class _GalleryScreenState extends State<GalleryScreen> {
             primary: false,
             physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            crossAxisCount: c.maxWidth >= 840
+            // yatay tablette tek sıra, dikeyde büyük kartlarla iki sıra
+            crossAxisCount: wide
                 ? 6
                 : c.maxWidth >= 560
                 ? 3
                 : 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: c.maxWidth >= 840 && c.maxWidth < 1000
+            childAspectRatio: wide && c.maxWidth < 1000
                 ? 0.95
+                : !wide && c.maxWidth >= 700
+                ? 1.35
                 : 1.12,
             children: [
               for (final (kind, title, text) in items)
@@ -423,10 +428,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AspectRatio(
-            aspectRatio: 4 / 3,
-            // dikey/kare resimler kırpılmadan, kendi oranında çerçevelenir
-            child: Center(
+          Expanded(
+            // resimler kırpılmadan, sığdığı kadar büyük; alttan hizalı
+            child: Align(
+              alignment: Alignment.bottomCenter,
               child: AspectRatio(
                 aspectRatio: a.format.aspect,
                 child: Container(
