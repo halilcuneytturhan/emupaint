@@ -20,7 +20,7 @@ Son güncelleme: 23 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 | **Onay** ("Pending Developer Release") | Kullanıcıya sor, "yayınla" derse App Store Connect → 1.1.0 → **Release This Version**. Sonra App Store'da sürümü ve fiyatı kontrol et. |
 | **Ret / "Information Needed"** | Kullanıcıdan mesajın **tamamını** iste, madde madde oku. Gerekirse kodu düzelt, Codemagic'ten yeni build al, İngilizce cevabı yaz. Cevap **Resolution Center → Reply** ile yeni build'le birlikte gönderilir. Bunu kullanıcıya en başta söyle. |
 
-**Kullanıcıdan beklenen:** (1) 1.1.0'ı TestFlight'tan iPhone'da denemek, (2) fiyat kararı: mağazada yaklaşık 39 TL görünüyor, bu notta 29,99 TL yazıyor.
+**Kullanıcıdan beklenen:** 1.1.0'ı TestFlight'tan iPhone'da denemek.
 
 ## 2. Kullanıcı hakkında (önemli)
 
@@ -42,7 +42,7 @@ Son güncelleme: 23 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
    - Gizlilik URL'sini vermeden önce `curl` ile 200 döndüğünü kontrol et.
    - AB ülkeleri (DSA) ve Çin kapatılır.
    - Video yüklenmezse: H.264 MP4'e çevir ve küçült (`ffmpeg`, 720p).
-3. **Fiyat kararı:** EmuPaint **29,99 TL peşin ücretli, reklamsız, uygulama içi satın alma yok.** Kullanıcı reklamı sordu, sonra reklamsızda karar kıldı. AdMob ekleme.
+3. **Fiyat kararı:** EmuPaint **39,90 TL peşin ücretli, reklamsız, uygulama içi satın alma yok.** (İlk plan 29,99 TL idi; kullanıcı 23 Aralık 2026'da mağazadaki 39,90 TL'de kalmaya karar verdi.) Kullanıcı reklamı sordu, sonra reklamsızda karar kıldı. AdMob ekleme.
 
 ## 4. Uygulama bilgileri
 
@@ -69,7 +69,7 @@ Son güncelleme: 23 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 
 - Ad: **EmuPaint: Yağlı Boya Atölyesi**, alt başlık: *Renkler gerçek boya gibi karışır*
 - Kategori: Graphics & Design (ikincil Entertainment), yaş 4+ (bütün cevaplar None/No)
-- Fiyat: 29,99 TL (temel ülke Türkiye), Family Sharing açık, AB + Çin kapalı
+- Fiyat: 39,90 TL (temel ülke Türkiye), Family Sharing açık, AB + Çin kapalı
 - App Privacy: **Data Not Collected**
 - Copyright: 2026 Emrullah Memduhoğlu
 - İnceleme notu (6 madde, İngilizce) ve açıklama metinleri: `docs/APP_STORE_BASVURU.md`. Gönderilen nota ek olarak tanıtım ekranı, tuval biçimi ve odak modu anlatıldı.

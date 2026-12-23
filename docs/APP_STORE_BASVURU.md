@@ -28,7 +28,7 @@
 - **Alt başlık (≤30):** Renkler gerçek boya gibi karışır
 - **Kategori:** Grafik ve Tasarım · İkincil: Eğlence
 - **Yaş:** Bütün sorular "Hayır/None" → 4+
-- **Fiyat:** Ücretli uygulama, **29,99 TL** (temel ülke: Türkiye, diğer ülkeler Apple'ın otomatik eşdeğeriyle) · Family Sharing: açık önerilir · **Release:** Manually release this version
+- **Fiyat:** Ücretli uygulama, **39,90 TL** (temel ülke: Türkiye, diğer ülkeler Apple'ın otomatik eşdeğeriyle) · Family Sharing: açık önerilir · **Release:** Manually release this version
 - **Content Rights:** Üçüncü taraf içerik yok
 - **Telif:** 2026 Emrullah Memduhoğlu
 
@@ -108,7 +108,7 @@ None. The app is not in a regulated industry and uses no third-party content; al
 ## 6. Yükleme
 1. Mac/Codemagic: `flutter build ipa --release` (Team seçili, bundle `com.emupaint.app`)
 2. ASC → yeni uygulama: Bundle ID `com.emupaint.app`, SKU `emupaint`, dil Turkish
-3. Pricing and Availability → Base Country: Türkiye, fiyat 29,99 TL → AB ülkeleri + Çin kaldır (Paid Apps Agreement Business bölümünde Active olmalı)
+3. Pricing and Availability → Base Country: Türkiye, fiyat 39,90 TL → AB ülkeleri + Çin kaldır (Paid Apps Agreement Business bölümünde Active olmalı)
 4. Görseller: `EmuPaint_AppStore_Ekranlar/` (iPhone 6.9" kutusu 1179×2556, iPad 13" kutusu)
 5. Metinler, gizlilik URL'si (Turkish), App Privacy, yaş, inceleme notu + video → Add for Review → Submit
 
