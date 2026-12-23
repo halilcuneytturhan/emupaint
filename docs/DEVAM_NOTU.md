@@ -1,27 +1,31 @@
 # EmuPaint — Devam Notu
 
-Son güncelleme: 22 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş olarak** okumalı.
+Son güncelleme: 23 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş olarak** okumalı.
 
 ## 0. Kısaca durum
 
-- **EmuPaint 1.0 onaylandı** (kullanıcı 21 Aralık 2026'da bildirdi). Sırada **1.1.0 güncellemesi** var; metni `docs/APP_STORE_BASVURU.md` bölüm 7'de.
+- **EmuPaint 1.0 App Store'da yayında.**
+- **1.1.0 (build 1) 23 Aralık 2026'da App Store incelemesine gönderildi** ("Waiting for Review"). Metinleri `docs/APP_STORE_BASVURU.md` bölüm 7'de. Build 2 de yüklendi; uygulama kodu aynı, kullanılmadı.
+- 1.1.0 gönderildiğinde **gerçek iPhone'da henüz denenmemişti**. TestFlight'ta "emugroup" iç test grubuna açık.
 - 1.0'ın build'i: Codemagic'te `main`'den alınan en yeni build. Bez düzeltmesi, Fotoğraflar izni düzeltmesi ve palet bildirimi düzeltmesi bu build'de var (commit `0dcf344`).
-- Yayın şekli **Manual release**: onay gelince kullanıcı "Release This Version"a basacak.
+- Yayın şekli **Manual release**: onay gelse de kendiliğinden yayınlanmaz. Kullanıcı "yayınla" demeden **Release This Version**'a basılmaz.
 - **Google Play'e şimdilik başvurulmayacak** (kullanıcı kararı).
 
-- **21 Aralık: `main`'e yeni modlar ve açılış animasyonu eklendi (1.1 içeriği).** 1.0 build'inde bunlar **yok**. `pubspec` sürümü 1.1.0 yapıldı. Göndermeden önce TestFlight'ta gerçek cihazda denenmeli. Yeni mağaza görselleri `store_assets/appstore_1.1/` içinde (tr ve en).
+- **21 Aralık: `main`'e yeni modlar ve açılış animasyonu eklendi (1.1 içeriği).** 1.0 build'inde bunlar **yok**. `pubspec` sürümü 1.1.0 yapıldı. Yeni mağaza görselleri `store_assets/appstore_1.1/` içinde (tr ve en).
 
 ## 1. Sıradaki adım
 
 | Apple'dan gelen | Yapılacak |
 |---|---|
-| **Onay** ("Pending Developer Release") | App Store Connect → 1.0 → **Release This Version**. Sonra App Store'da arayıp fiyatın 29,99 TL göründüğünü kontrol et. |
+| **Onay** ("Pending Developer Release") | Kullanıcıya sor, "yayınla" derse App Store Connect → 1.1.0 → **Release This Version**. Sonra App Store'da sürümü ve fiyatı kontrol et. |
 | **Ret / "Information Needed"** | Kullanıcıdan mesajın **tamamını** iste, madde madde oku. Gerekirse kodu düzelt, Codemagic'ten yeni build al, İngilizce cevabı yaz. Cevap **Resolution Center → Reply** ile yeni build'le birlikte gönderilir. Bunu kullanıcıya en başta söyle. |
+
+**Kullanıcıdan beklenen:** (1) 1.1.0'ı TestFlight'tan iPhone'da denemek, (2) fiyat kararı: mağazada yaklaşık 39 TL görünüyor, bu notta 29,99 TL yazıyor.
 
 ## 2. Kullanıcı hakkında (önemli)
 
 - Türkçe, samimi konuşur ("kral"). Kısa, adım adım, kopyala-yapıştır hazır talimat ister.
-- Mac'i yok: iOS derlemesi **Codemagic** ile. Windows + Flutter 3.47.8 kurulu (proje 3.50.2 ister, yerelde `pubspec`'teki SDK sınırını geçici bir kopyada gevşeterek test edilebilir; repoya o değişiklik girmez).
+- Mac'i yok: iOS derlemesi **Codemagic** ile. Windows + Flutter 3.50.3 kurulu, testler yerelde çalışıyor. Klasör yolu çok uzunsa testler `ShaderCompilerException` verir: projeyi kısa yollu bir klasöre kopyalayıp orada çalıştır.
 - Windows'ta `git config core.longpaths true` gerekli, yoksa bazı iOS dosyaları açılmıyor.
 - Aynı repoda bazen başka oturumlar da çalışıyor: push etmeden önce **her zaman `git pull --rebase`**.
 
@@ -48,7 +52,7 @@ Son güncelleme: 22 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 | Teknoloji | Flutter (Dart ^3.14.2, Flutter 3.50.2), iOS 15+, iPhone + iPad |
 | Bundle ID | `com.emupaint.app` (iOS + Android `applicationId`). Android `namespace` / Kotlin paketi `com.emupaint.emupaint` kaldı, mağazayı etkilemez. |
 | Sürüm | 1.1.0, build numarası Codemagic `$BUILD_NUMBER` |
-| Codemagic | `codemagic.yaml` → workflow `ios-app-store`, ASC entegrasyonu **"EmuFit ASC"** (bütün EMU uygulamalarında ortak), TestFlight'a otomatik yükler |
+| Codemagic | `codemagic.yaml` → workflow `ios-app-store`, ASC entegrasyonu **"EmuFit ASC"** (bütün EMU uygulamalarında ortak). Build'i App Store Connect'e yükler; `submit_to_testflight: false`, yani dış testçi incelemesine göndermez. İmza profili: `emupaint_app_store_2` ("EmuPaint App Store 2"); `emupaint_app_store` eski, kullanılmıyor. |
 | GitHub Actions | `.github/workflows/build.yml`: test, imzasız iOS, Android |
 | Ağ / reklam / analitik / IAP | Yok. Resimler yalnız cihazda. |
 | İzinler | Yalnız `NSPhotoLibraryAddUsageDescription` kullanılıyor (Fotoğraflar'a ekleme). `gal` ile `toAlbum` **kullanılmaz** (tam erişim istemesin). |
@@ -69,7 +73,8 @@ Son güncelleme: 22 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 - App Privacy: **Data Not Collected**
 - Copyright: 2026 Emrullah Memduhoğlu
 - İnceleme notu (6 madde, İngilizce) ve açıklama metinleri: `docs/APP_STORE_BASVURU.md`. Gönderilen nota ek olarak tanıtım ekranı, tuval biçimi ve odak modu anlatıldı.
-- Ekran kaydı: `Desktop\emupaintvideo_kucuk.mp4` (H.264 720p, 3 MB).
+- **1.1.0:** Türkçe metinler yenilendi, English (U.S.) sayfası eklendi (ad `EmuPaint`), iki dilde 8 iPhone + 8 iPad görseli yüklendi.
+- Ekran kaydı (1.0): `Desktop\emupaintvideo_kucuk.mp4` (H.264 720p, 3 MB). 1.1.0 **kayıtsız** gönderildi, inceleme notunun 1. maddesi buna göre değişti. Apple isterse kullanıcı gerçek iPhone'da çeker.
 - Ekran görüntüleri: `flutter test tool/store_screenshots_test.dart` ile üretilir (1320×2868 RGBA çıkar), sonra iPhone'lar 1179×2556'ya küçültülüp RGB'ye çevrilerek yüklenir.
 
 ## 7. Bu dönemde yapılan düzeltmeler
@@ -88,9 +93,11 @@ Son güncelleme: 22 Aralık 2026. Yeni bir Claude oturumu bu dosyayı **ilk iş 
 - **22 Aralık, yapılışını izle:** Her vuruştan sonra küçük bir kare saklanır (`lib/data/film.dart`, resmin yanında `.film`, en çok 120 kare). `lib/screens/replay_screen.dart` oynatır ve GIF olarak paylaşır. Ahşap çerçeve: `lib/engine/framed.dart`. Eski resimlerde film, bir sonraki vuruştan başlar. Testler: `test/film_test.dart`.
 - **22 Aralık, İngilizce:** Telefon Türkçeyse Türkçe, değilse İngilizce. Metinler kodda Türkçe yazılır, sonuna `.tr` eklenir, İngilizcesi `lib/data/lang.dart` tablosuna girer. Eksik kalırsa `test/lang_test.dart` yakalar. İzin metinleri: `ios/Runner/{tr,en}.lproj`.
 - **21 Aralık, splash:** `lib/screens/intro_screen.dart`, EmuAstro `intro.dart` ile aynı akış (1,5 sn). Native açılış ekranı artık düz `#22100A` (logo iki kez görünmesin diye).
+- **23 Aralık, ekran okuyucu:** VoiceOver/TalkBack açıkken mod kartları, çizim seçimi, numara ve boya takımı düğmeleri çift dokunuşa tepki vermiyordu, düzeltildi. `excludeSemantics` kullanılan yerde `Semantics`'e `onTap` da verilmeli. Test: `test/semantics_test.dart`.
 - **Cihazda denenmedi:** mandalada (özellikle 12 dilim + ayna) çizim akıcılığına TestFlight'ta bakılmalı.
 
 ## 8. Bilinen küçük konular (engel değil)
 
+- Apple bir build'i işlerken bir saatten fazla bekletebilir (1.1.0 build 1'de oldu). Codemagic bu sırada beklemeyi bırakıp hata gösterebilir; yükleme başarılıysa yeni build alma, bekle.
 - iPad galerisinde kartlar ve resimler 22 Aralık'ta büyütüldü (dikeyde 3'lü iki sıra kart).
 - 1.1 için fikir: kullanıcı yorumlarına göre yeni özellikler, Google Play sürümü.

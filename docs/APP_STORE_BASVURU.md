@@ -153,6 +153,12 @@ ARAÇLAR
 • Geri al / ileri al, iki parmakla yakınlaştırma
 ```
 
+### İnceleme notunda 1. maddenin yenisi (İngilizce, 1.1.0 kayıtsız gönderildi)
+```
+1) SCREEN RECORDING
+No recording is attached to this update. The app needs no login or special setup; all features can be tried directly by following section 3.
+```
+
 ### İnceleme notunda 3. maddenin yenisi (İngilizce)
 ```
 3) HOW TO REVIEW
